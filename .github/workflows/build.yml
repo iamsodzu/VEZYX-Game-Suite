@@ -1,0 +1,84 @@
+name: Build VEZYX Gaming Suite (Windows x64)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '**/*.cs'
+      - '**/*.xaml'
+      - '**/*.csproj'
+      - 'VEZYX-Gaming-Suite-*-source.zip'
+      - '.github/workflows/build.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Locate source tree
+        shell: pwsh
+        run: |
+          $archive = Get-ChildItem -Path $env:GITHUB_WORKSPACE -Filter 'VEZYX-Gaming-Suite-*-source.zip' -File | Select-Object -First 1
+          if ($archive) {
+            $sourceRoot = Join-Path $env:RUNNER_TEMP 'vezyx-source'
+            Expand-Archive -LiteralPath $archive.FullName -DestinationPath $sourceRoot -Force
+            $projectRoot = Join-Path $sourceRoot 'VEZYX-Gaming-Suite'
+          } else {
+            $projectRoot = $env:GITHUB_WORKSPACE
+          }
+          $project = Join-Path $projectRoot 'VEZYX.GamingSuite\VEZYX.GamingSuite.csproj'
+          if (-not (Test-Path -LiteralPath $project)) {
+            throw 'VEZYX.GamingSuite.csproj was not found. Add the source archive or commit the project tree to the repository.'
+          }
+          "VEZYX_SOURCE_ROOT=$projectRoot" >> $env:GITHUB_ENV
+          "VEZYX_PROJECT=$project" >> $env:GITHUB_ENV
+          Write-Host "Source root: $projectRoot"
+          Write-Host "Project: $project"
+
+      - name: Show SDK information
+        shell: pwsh
+        run: dotnet --info
+
+      - name: Restore NuGet dependencies
+        shell: pwsh
+        run: |
+          $config = Join-Path $env:VEZYX_SOURCE_ROOT 'NuGet.Config'
+          if (Test-Path -LiteralPath $config) {
+            dotnet restore $env:VEZYX_PROJECT -r win-x64 --configfile $config
+          } else {
+            dotnet restore $env:VEZYX_PROJECT -r win-x64
+          }
+          if ($LASTEXITCODE -ne 0) { throw 'NuGet restore failed.' }
+
+      - name: Build Release
+        shell: pwsh
+        run: |
+          dotnet build $env:VEZYX_PROJECT -c Release -r win-x64 --no-restore
+          if ($LASTEXITCODE -ne 0) { throw 'Release build failed.' }
+
+      - name: Publish self-contained Windows x64
+        shell: pwsh
+        run: |
+          $output = Join-Path $env:GITHUB_WORKSPACE 'artifacts\VEZYX-Gaming-Suite-win-x64'
+          dotnet publish $env:VEZYX_PROJECT -c Release -r win-x64 --self-contained true --no-restore -o $output
+          if ($LASTEXITCODE -ne 0) { throw 'Publish failed.' }
+
+      - name: Upload compiled application
+        uses: actions/upload-artifact@v4
+        with:
+          name: VEZYX-Gaming-Suite-0.11.0-win-x64
+          path: artifacts/VEZYX-Gaming-Suite-win-x64/
+          if-no-files-found: error
+          compression-level: 6
+          retention-days: 14
