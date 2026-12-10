@@ -52,14 +52,14 @@ jobs:
             $gzipPath = Join-Path $env:RUNNER_TEMP 'vezyx-redesign.patch.gz'
             [IO.File]::WriteAllBytes($gzipPath, $compressed)
             $patch = Join-Path $env:RUNNER_TEMP 'vezyx-redesign.patch'
-            $input = [IO.File]::OpenRead($gzipPath)
+            $inputStream = [IO.File]::OpenRead($gzipPath)
             try {
-              $gzip = [IO.Compression.GzipStream]::new($input, [IO.Compression.CompressionMode]::Decompress)
+              $gzip = [IO.Compression.GzipStream]::new($inputStream, [IO.Compression.CompressionMode]::Decompress)
               try {
-                $output = [IO.File]::Create($patch)
-                try { $gzip.CopyTo($output) } finally { $output.Dispose() }
+                $outputStream = [IO.File]::Create($patch)
+                try { $gzip.CopyTo($outputStream) } finally { $outputStream.Dispose() }
               } finally { $gzip.Dispose() }
-            } finally { $input.Dispose() }
+            } finally { $inputStream.Dispose() }
             Push-Location $env:VEZYX_SOURCE_ROOT
             git apply --check $patch
             if ($LASTEXITCODE -ne 0) { throw 'Patch check failed.' }
