@@ -95,9 +95,10 @@ jobs:
       - name: Apply Replay Intelligence Center patch
         shell: pwsh
         run: |
-          $patchData = Join-Path $env:GITHUB_WORKSPACE '.github\patches\replay-intelligence.patch.gz.b64'
-          if (Test-Path -LiteralPath $patchData) {
-            $encoded = (Get-Content -Raw -LiteralPath $patchData).Trim()
+          $partsDir = Join-Path $env:GITHUB_WORKSPACE '.github\patches'
+          $parts = Get-ChildItem -LiteralPath $partsDir -Filter 'replay-intelligence.part*' -File | Sort-Object Name
+          if ($parts.Count -gt 0) {
+            $encoded = ($parts | ForEach-Object { (Get-Content -Raw -LiteralPath $_.FullName).Trim() }) -join ''
             $compressed = [Convert]::FromBase64String($encoded)
             $gzipPath = Join-Path $env:RUNNER_TEMP 'vezyx-replay-intelligence.patch.gz'
             [IO.File]::WriteAllBytes($gzipPath, $compressed)
