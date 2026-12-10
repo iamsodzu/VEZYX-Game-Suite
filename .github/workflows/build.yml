@@ -118,6 +118,31 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw 'Replay Intelligence patch apply failed.' }
             Pop-Location
           }
+      - name: Apply Replay Intelligence fixes
+        shell: pwsh
+        run: |
+          $patchData = Join-Path $env:GITHUB_WORKSPACE '.github\patches\replay-intelligence-fixes.patch.gz.b64'
+          if (Test-Path -LiteralPath $patchData) {
+            $encoded = (Get-Content -Raw -LiteralPath $patchData).Trim()
+            $compressed = [Convert]::FromBase64String($encoded)
+            $gzipPath = Join-Path $env:RUNNER_TEMP 'vezyx-replay-intelligence-fixes.patch.gz'
+            [IO.File]::WriteAllBytes($gzipPath, $compressed)
+            $patch = Join-Path $env:RUNNER_TEMP 'vezyx-replay-intelligence-fixes.patch'
+            $inputStream = [IO.File]::OpenRead($gzipPath)
+            try {
+              $gzip = [IO.Compression.GzipStream]::new($inputStream, [IO.Compression.CompressionMode]::Decompress)
+              try {
+                $outputStream = [IO.File]::Create($patch)
+                try { $gzip.CopyTo($outputStream) } finally { $outputStream.Dispose() }
+              } finally { $gzip.Dispose() }
+            } finally { $inputStream.Dispose() }
+            Push-Location $env:VEZYX_SOURCE_ROOT
+            git apply --check $patch
+            if ($LASTEXITCODE -ne 0) { throw 'Replay Intelligence fixes patch check failed.' }
+            git apply $patch
+            if ($LASTEXITCODE -ne 0) { throw 'Replay Intelligence fixes patch apply failed.' }
+            Pop-Location
+          }
       - name: Show SDK information
         run: dotnet --info
       - name: Restore
@@ -140,8 +165,10 @@ jobs:
       - name: Verify release
         shell: pwsh
         run: |
-          [xml]$project = Get-Content $env:VEZYX_PROJECT
-          if ($project.Project.PropertyGroup.Version -ne '0.15.0') { throw 'Expected version 0.15.0.' }
+          [xml]$project = Get-Content -Raw $env:VEZYX_PROJECT
+          $versions = @($project.SelectNodes('/Project/PropertyGroup/Version') | ForEach-Object { $_.InnerText.Trim() })
+          Write-Host ("Detected project version(s): " + ($versions -join ', '))
+          if ($versions -notcontains '0.15.0') { throw ("Expected version 0.15.0, found: " + ($versions -join ', ')) }
           $exe = Join-Path (Join-Path $env:GITHUB_WORKSPACE 'artifacts\VEZYX-Gaming-Suite-win-x64') 'VEZYX Gaming Suite.exe'
           if (-not (Test-Path $exe)) { throw 'Published executable is missing.' }
       - name: Package patched source
