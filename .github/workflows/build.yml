@@ -92,6 +92,31 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw 'Analytics accuracy patch apply failed.' }
             Pop-Location
           }
+      - name: Apply Replay Intelligence Center patch
+        shell: pwsh
+        run: |
+          $patchData = Join-Path $env:GITHUB_WORKSPACE '.github\patches\replay-intelligence.patch.gz.b64'
+          if (Test-Path -LiteralPath $patchData) {
+            $encoded = (Get-Content -Raw -LiteralPath $patchData).Trim()
+            $compressed = [Convert]::FromBase64String($encoded)
+            $gzipPath = Join-Path $env:RUNNER_TEMP 'vezyx-replay-intelligence.patch.gz'
+            [IO.File]::WriteAllBytes($gzipPath, $compressed)
+            $patch = Join-Path $env:RUNNER_TEMP 'vezyx-replay-intelligence.patch'
+            $inputStream = [IO.File]::OpenRead($gzipPath)
+            try {
+              $gzip = [IO.Compression.GzipStream]::new($inputStream, [IO.Compression.CompressionMode]::Decompress)
+              try {
+                $outputStream = [IO.File]::Create($patch)
+                try { $gzip.CopyTo($outputStream) } finally { $outputStream.Dispose() }
+              } finally { $gzip.Dispose() }
+            } finally { $inputStream.Dispose() }
+            Push-Location $env:VEZYX_SOURCE_ROOT
+            git apply --check $patch
+            if ($LASTEXITCODE -ne 0) { throw 'Replay Intelligence patch check failed.' }
+            git apply $patch
+            if ($LASTEXITCODE -ne 0) { throw 'Replay Intelligence patch apply failed.' }
+            Pop-Location
+          }
       - name: Show SDK information
         run: dotnet --info
       - name: Restore
@@ -115,25 +140,25 @@ jobs:
         shell: pwsh
         run: |
           [xml]$project = Get-Content $env:VEZYX_PROJECT
-          if ($project.Project.PropertyGroup.Version -ne '0.14.1') { throw 'Expected version 0.14.1.' }
+          if ($project.Project.PropertyGroup.Version -ne '0.15.0') { throw 'Expected version 0.15.0.' }
           $exe = Join-Path (Join-Path $env:GITHUB_WORKSPACE 'artifacts\VEZYX-Gaming-Suite-win-x64') 'VEZYX Gaming Suite.exe'
           if (-not (Test-Path $exe)) { throw 'Published executable is missing.' }
       - name: Package patched source
         shell: pwsh
         run: |
-          $sourceZip = Join-Path $env:GITHUB_WORKSPACE 'artifacts\VEZYX-Gaming-Suite-0.14.1-source.zip'
+          $sourceZip = Join-Path $env:GITHUB_WORKSPACE 'artifacts\VEZYX-Gaming-Suite-0.15.0-source.zip'
           Compress-Archive -Path (Join-Path $env:VEZYX_SOURCE_ROOT '*') -DestinationPath $sourceZip -Force
       - name: Upload compiled application
         uses: actions/upload-artifact@v4
         with:
-          name: VEZYX-Gaming-Suite-0.14.1-win-x64
+          name: VEZYX-Gaming-Suite-0.15.0-win-x64
           path: artifacts/VEZYX-Gaming-Suite-win-x64/
           if-no-files-found: error
           retention-days: 14
       - name: Upload patched source
         uses: actions/upload-artifact@v4
         with:
-          name: VEZYX-Gaming-Suite-0.14.1-source
-          path: artifacts/VEZYX-Gaming-Suite-0.14.1-source.zip
+          name: VEZYX-Gaming-Suite-0.15.0-source
+          path: artifacts/VEZYX-Gaming-Suite-0.15.0-source.zip
           if-no-files-found: error
           retention-days: 14
