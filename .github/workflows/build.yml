@@ -121,7 +121,7 @@ jobs:
       - name: Apply Scoreboard projection fix
         shell: pwsh
         run: |
-          $patchData = Join-Path $env:GITHUB_WORKSPACE '.github\\patches\\scoreboard-fix.patch.gz.b64'
+          $patchData = Join-Path $env:GITHUB_WORKSPACE '.github\patches\scoreboard-fix.patch.gz.b64'
           if (-not (Test-Path -LiteralPath $patchData)) { throw 'Scoreboard fix patch is missing.' }
           $encoded = (Get-Content -Raw -LiteralPath $patchData).Trim()
           $compressed = [Convert]::FromBase64String($encoded)
