@@ -526,6 +526,30 @@ jobs:
           git apply $patch
           if ($LASTEXITCODE -ne 0) { throw 'Competitive Safe Mode guard patch apply failed.' }
           Pop-Location
+      - name: Apply session capture log race fix
+        shell: pwsh
+        run: |
+          $patchData = Join-Path $env:GITHUB_WORKSPACE '.github\\patches\\session-capture-log.patch.gz.b64'
+          if (-not (Test-Path -LiteralPath $patchData)) { throw 'Session capture log patch is missing.' }
+          $encoded = (Get-Content -Raw -LiteralPath $patchData).Trim()
+          $compressed = [Convert]::FromBase64String($encoded)
+          $gzipPath = Join-Path $env:RUNNER_TEMP 'vezyx-session-capture-log.patch.gz'
+          [IO.File]::WriteAllBytes($gzipPath, $compressed)
+          $patch = Join-Path $env:RUNNER_TEMP 'vezyx-session-capture-log.patch'
+          $inputStream = [IO.File]::OpenRead($gzipPath)
+          try {
+            $gzip = [IO.Compression.GzipStream]::new($inputStream, [IO.Compression.CompressionMode]::Decompress)
+            try {
+              $outputStream = [IO.File]::Create($patch)
+              try { $gzip.CopyTo($outputStream) } finally { $outputStream.Dispose() }
+            } finally { $gzip.Dispose() }
+          } finally { $inputStream.Dispose() }
+          Push-Location $env:VEZYX_SOURCE_ROOT
+          git apply --check $patch
+          if ($LASTEXITCODE -ne 0) { throw 'Session capture log patch check failed.' }
+          git apply $patch
+          if ($LASTEXITCODE -ne 0) { throw 'Session capture log patch apply failed.' }
+          Pop-Location
       - name: Verify overlay and replay analysis wiring
         shell: pwsh
         run: |
