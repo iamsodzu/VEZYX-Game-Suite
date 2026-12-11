@@ -145,7 +145,7 @@ jobs:
       - name: Apply OverlayWindow response auto-scroll fix
         shell: pwsh
         run: |
-          $patchData = Join-Path $env:GITHUB_WORKSPACE '.github\\patches\\overlay-autoscroll.patch.gz.b64'
+          $patchData = Join-Path $env:GITHUB_WORKSPACE '.github\patches\overlay-autoscroll.patch.gz.b64'
           if (-not (Test-Path -LiteralPath $patchData)) { throw 'Overlay auto-scroll patch is missing.' }
           $encoded = (Get-Content -Raw -LiteralPath $patchData).Trim()
           $compressed = [Convert]::FromBase64String($encoded)
