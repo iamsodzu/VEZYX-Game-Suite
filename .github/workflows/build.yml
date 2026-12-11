@@ -604,6 +604,7 @@ jobs:
             Write-Host "PASS: $($check.Name)"
           }
           if ($overlay.Contains('_preview') -or $overlay.Contains('capturePath')) { throw 'Removed screenshot preview/path UI is still present.' }
+          if ($capture.Contains('session-log.json')) { throw 'SessionCaptureService still writes the shared session log.' }
       - name: Show SDK information
         run: dotnet --info
       - name: Restore
