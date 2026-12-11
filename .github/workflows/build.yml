@@ -644,11 +644,41 @@ jobs:
           git apply $patch
           if ($LASTEXITCODE -ne 0) { throw 'Dynamic app version patch apply failed.' }
           Pop-Location
+      - name: Apply push-to-talk voice capture patch
+        shell: pwsh
+        run: |
+          $patchData = Join-Path $env:GITHUB_WORKSPACE '.github\\patches\\overlay-push-to-talk.patch.gz.b64'
+          if (-not (Test-Path -LiteralPath $patchData)) { throw 'Push-to-talk patch is missing.' }
+          $compressed = [Convert]::FromBase64String((Get-Content -Raw -LiteralPath $patchData).Trim())
+          $gzipPath = Join-Path $env:RUNNER_TEMP 'vezyx-push-to-talk.patch.gz'
+          [IO.File]::WriteAllBytes($gzipPath, $compressed)
+          $patch = Join-Path $env:RUNNER_TEMP 'vezyx-push-to-talk.patch'
+          $inputStream = [IO.File]::OpenRead($gzipPath)
+          try {
+            $gzip = [IO.Compression.GzipStream]::new($inputStream, [IO.Compression.CompressionMode]::Decompress)
+            try {
+              $outputStream = [IO.File]::Create($patch)
+              try { $gzip.CopyTo($outputStream) } finally { $outputStream.Dispose() }
+            } finally { $gzip.Dispose() }
+          } finally { $inputStream.Dispose() }
+          Push-Location $env:VEZYX_SOURCE_ROOT
+          git apply --check $patch
+          if ($LASTEXITCODE -ne 0) { throw 'Push-to-talk patch check failed.' }
+          git apply $patch
+          if ($LASTEXITCODE -ne 0) { throw 'Push-to-talk patch apply failed.' }
+          Pop-Location
+      - name: Verify OverlayWindow answer follow-tail behavior
+        shell: pwsh
+        run: |
+          $script = Join-Path $env:GITHUB_WORKSPACE '.github\\scripts\\Test-OverlayAnswerScroll.ps1'
+          if (-not (Test-Path -LiteralPath $script)) { throw 'Overlay answer scroll regression script is missing.' }
+          & $script -SourceRoot $env:VEZYX_SOURCE_ROOT
       - name: Verify overlay and replay analysis wiring
         shell: pwsh
         run: |
           $root = $env:VEZYX_SOURCE_ROOT
           $overlay = Get-Content -Raw (Join-Path $root 'VEZYX.GamingSuite\\Views\\OverlayWindow.cs')
+          $speech = Get-Content -Raw (Join-Path $root 'VEZYX.GamingSuite\\Services\\SpeechInputService.cs')
           $coach = Get-Content -Raw (Join-Path $root 'VEZYX.GamingSuite\\Services\\GameCoachService.cs')
           $context = Get-Content -Raw (Join-Path $root 'VEZYX.GamingSuite\\Services\\ReplayAiContextBuilder.cs')
           $lab = Get-Content -Raw (Join-Path $root 'VEZYX.GamingSuite\\Views\\ReplayLabView.cs')
@@ -661,7 +691,8 @@ jobs:
           $systemInsights = Get-Content -Raw (Join-Path $root 'VEZYX.GamingSuite\\Services\\SystemInsightsService.cs')
           $checks = @(
             @{ Name = 'overlay answer auto-scroll'; Text = $overlay; Required = @('SetAnswer(', 'ScrollToEnd()') },
-            @{ Name = 'microphone selection and refresh'; Text = $overlay; Required = @('RefreshMicrophones()', 'SpeechInputService.CaptureAsync') },
+            @{ Name = 'microphone selection and refresh'; Text = $overlay; Required = @('RefreshMicrophones()', 'SpeechInputService.CaptureUntilReleasedAsync', 'PreviewMouseLeftButtonUp') },
+            @{ Name = 'push-to-talk release and bounded capture'; Text = $speech; Required = @('CaptureUntilReleasedAsync', 'Task.WhenAny(releaseSignal, timeout, stopped.Task)', 'TimeSpan.FromSeconds(30)') },
             @{ Name = 'serialized overlay analysis'; Text = $overlay; Required = @('_analysisBusy', 'Interlocked.Exchange') },
             @{ Name = 'focused Auto Coach'; Text = $coach; Required = @('BuildAutoCoachQuestion', '[AUTO_COACH]') },
             @{ Name = 'event-first Dota evidence'; Text = $context; Required = @('MATCH SWING EVENTS', 'Text(p, stats', 'SerializeCompact', 'sampled {parts.Count}') },
@@ -691,7 +722,7 @@ jobs:
       - name: Set release version
         shell: pwsh
         run: |
-          $releaseVersion = '0.15.1'
+          $releaseVersion = '0.15.3'
           [xml]$project = Get-Content -Raw $env:VEZYX_PROJECT
           $versionNodes = @($project.SelectNodes('/Project/PropertyGroup/Version'))
           if ($versionNodes.Count -eq 0) { throw 'Project Version property was not found.' }
@@ -723,13 +754,13 @@ jobs:
           [xml]$project = Get-Content -Raw $env:VEZYX_PROJECT
           $versions = @($project.SelectNodes('/Project/PropertyGroup/Version') | ForEach-Object { $_.InnerText.Trim() })
           Write-Host ("Detected project version(s): " + ($versions -join ', '))
-          if ($versions -notcontains '0.15.1') { throw ("Expected version 0.15.1, found: " + ($versions -join ', ')) }
+          if ($versions -notcontains '0.15.3') { throw ("Expected version 0.15.3, found: " + ($versions -join ', ')) }
           $exe = Join-Path (Join-Path $env:GITHUB_WORKSPACE 'artifacts\VEZYX-Gaming-Suite-win-x64') 'VEZYX Gaming Suite.exe'
           if (-not (Test-Path $exe)) { throw 'Published executable is missing.' }
       - name: Package patched source
         shell: pwsh
         run: |
-          $sourceZip = Join-Path $env:GITHUB_WORKSPACE 'artifacts\VEZYX-Gaming-Suite-0.15.1-source.zip'
+          $sourceZip = Join-Path $env:GITHUB_WORKSPACE 'artifacts\VEZYX-Gaming-Suite-0.15.3-source.zip'
           $sourceRoot = (Resolve-Path $env:VEZYX_SOURCE_ROOT).Path
           Add-Type -AssemblyName System.IO.Compression
           Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -759,14 +790,14 @@ jobs:
       - name: Upload compiled application
         uses: actions/upload-artifact@v4
         with:
-          name: VEZYX-Gaming-Suite-0.15.1-win-x64
+          name: VEZYX-Gaming-Suite-0.15.3-win-x64
           path: artifacts/VEZYX-Gaming-Suite-win-x64/
           if-no-files-found: error
           retention-days: 14
       - name: Upload patched source
         uses: actions/upload-artifact@v4
         with:
-          name: VEZYX-Gaming-Suite-0.15.1-source
-          path: artifacts/VEZYX-Gaming-Suite-0.15.1-source.zip
+          name: VEZYX-Gaming-Suite-0.15.3-source
+          path: artifacts/VEZYX-Gaming-Suite-0.15.3-source.zip
           if-no-files-found: error
           retention-days: 14
