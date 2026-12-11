@@ -716,11 +716,20 @@ jobs:
               $relative = $file.FullName.Substring($sourceRoot.Length).TrimStart([char[]]@('\', '/'))
               $segments = $relative -split '[\\/]'
               if (@($segments | Where-Object { $_ -in $excluded }).Count -gt 0) { continue }
-              [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $file.FullName, $relative, [System.IO.Compression.CompressionLevel]::Optimal) | Out-Null
+              $entryName = $relative.Replace([char]92, [char]47)
+              [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $file.FullName, $entryName, [System.IO.Compression.CompressionLevel]::Optimal) | Out-Null
             }
           }
           finally { $archive.Dispose() }
           if ((Get-Item -LiteralPath $sourceZip).Length -le 0) { throw 'Patched source archive is empty.' }
+          $archiveCheck = [System.IO.Compression.ZipFile]::OpenRead($sourceZip)
+          try {
+            $entryNames = @($archiveCheck.Entries | ForEach-Object { $_.FullName })
+            if ($entryNames -notcontains 'VEZYX.GamingSuite/VEZYX.GamingSuite.csproj') { throw 'Source archive does not contain the project file.' }
+            $generatedEntries = @($entryNames | Where-Object { $_ -match '(^|/)(bin|obj)/' })
+            if ($generatedEntries.Count -gt 0) { throw 'Source archive unexpectedly contains bin/obj build output.' }
+          }
+          finally { $archiveCheck.Dispose() }
       - name: Upload compiled application
         uses: actions/upload-artifact@v4
         with:
