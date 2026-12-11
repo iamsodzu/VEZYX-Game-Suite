@@ -574,6 +574,76 @@ jobs:
           git apply $patch
           if ($LASTEXITCODE -ne 0) { throw 'Overview accuracy patch apply failed.' }
           Pop-Location
+      - name: Apply multi-game session tracking patch
+        shell: pwsh
+        run: |
+          $patchData = Join-Path $env:GITHUB_WORKSPACE '.github\patches\multi-game-session-tracking.patch.gz.b64'
+          if (-not (Test-Path -LiteralPath $patchData)) { throw 'Multi-game session tracking patch is missing.' }
+          $encoded = (Get-Content -Raw -LiteralPath $patchData).Trim()
+          $compressed = [Convert]::FromBase64String($encoded)
+          $gzipPath = Join-Path $env:RUNNER_TEMP 'vezyx-multi-game-session.patch.gz'
+          [IO.File]::WriteAllBytes($gzipPath, $compressed)
+          $patch = Join-Path $env:RUNNER_TEMP 'vezyx-multi-game-session.patch'
+          $inputStream = [IO.File]::OpenRead($gzipPath)
+          try {
+            $gzip = [IO.Compression.GzipStream]::new($inputStream, [IO.Compression.CompressionMode]::Decompress)
+            try {
+              $outputStream = [IO.File]::Create($patch)
+              try { $gzip.CopyTo($outputStream) } finally { $outputStream.Dispose() }
+            } finally { $gzip.Dispose() }
+          } finally { $inputStream.Dispose() }
+          Push-Location $env:VEZYX_SOURCE_ROOT
+          git apply --check $patch
+          if ($LASTEXITCODE -ne 0) { throw 'Multi-game session tracking patch check failed.' }
+          git apply $patch
+          if ($LASTEXITCODE -ne 0) { throw 'Multi-game session tracking patch apply failed.' }
+          Pop-Location
+      - name: Apply app-lifetime replay watcher patch
+        shell: pwsh
+        run: |
+          $patchData = Join-Path $env:GITHUB_WORKSPACE '.github\patches\replay-watcher-lifecycle.patch.gz.b64'
+          if (-not (Test-Path -LiteralPath $patchData)) { throw 'Replay watcher lifecycle patch is missing.' }
+          $compressed = [Convert]::FromBase64String((Get-Content -Raw -LiteralPath $patchData).Trim())
+          $gzipPath = Join-Path $env:RUNNER_TEMP 'vezyx-replay-watcher.patch.gz'
+          [IO.File]::WriteAllBytes($gzipPath, $compressed)
+          $patch = Join-Path $env:RUNNER_TEMP 'vezyx-replay-watcher.patch'
+          $inputStream = [IO.File]::OpenRead($gzipPath)
+          try {
+            $gzip = [IO.Compression.GzipStream]::new($inputStream, [IO.Compression.CompressionMode]::Decompress)
+            try {
+              $outputStream = [IO.File]::Create($patch)
+              try { $gzip.CopyTo($outputStream) } finally { $outputStream.Dispose() }
+            } finally { $gzip.Dispose() }
+          } finally { $inputStream.Dispose() }
+          Push-Location $env:VEZYX_SOURCE_ROOT
+          git apply --check $patch
+          if ($LASTEXITCODE -ne 0) { throw 'Replay watcher lifecycle patch check failed.' }
+          git apply $patch
+          if ($LASTEXITCODE -ne 0) { throw 'Replay watcher lifecycle patch apply failed.' }
+          Pop-Location
+      - name: Apply dynamic app version patch
+        shell: pwsh
+        run: |
+          $patchData = Join-Path $env:GITHUB_WORKSPACE '.github\patches\dynamic-app-version.patch.gz.b64'
+          if (-not (Test-Path -LiteralPath $patchData)) { throw 'Dynamic app version patch is missing.' }
+          $compressed = [Convert]::FromBase64String((Get-Content -Raw -LiteralPath $patchData).Trim())
+          $gzipPath = Join-Path $env:RUNNER_TEMP 'vezyx-dynamic-version.patch.gz'
+          [IO.File]::WriteAllBytes($gzipPath, $compressed)
+          $patch = Join-Path $env:RUNNER_TEMP 'vezyx-dynamic-version.patch'
+          $inputStream = [IO.File]::OpenRead($gzipPath)
+          try {
+            $gzip = [IO.Compression.GzipStream]::new($inputStream, [IO.Compression.CompressionMode]::Decompress)
+            try {
+              $outputStream = [IO.File]::Create($patch)
+              try { $gzip.CopyTo($outputStream) } finally { $outputStream.Dispose() }
+            } finally { $gzip.Dispose() }
+          } finally { $inputStream.Dispose() }
+          Push-Location $env:VEZYX_SOURCE_ROOT
+          git apply --check $patch
+          if ($LASTEXITCODE -ne 0) { throw 'Dynamic app version patch check failed.' }
+          git apply $patch
+          if ($LASTEXITCODE -ne 0) { throw 'Dynamic app version patch apply failed.' }
+          Pop-Location
       - name: Verify overlay and replay analysis wiring
         shell: pwsh
         run: |
@@ -585,6 +655,10 @@ jobs:
           $report = Get-Content -Raw (Join-Path $root 'VEZYX.GamingSuite\\Views\\ReplayReportView.cs')
           $capture = Get-Content -Raw (Join-Path $root 'VEZYX.GamingSuite\\Services\\SessionCaptureService.cs')
           $overview = Get-Content -Raw (Join-Path $root 'VEZYX.GamingSuite\\Views\\OverviewView.cs')
+          $session = Get-Content -Raw (Join-Path $root 'VEZYX.GamingSuite\\Services\\GameSessionService.cs')
+          $sessionModel = Get-Content -Raw (Join-Path $root 'VEZYX.GamingSuite\\Models\\GameSession.cs')
+          $mainWindow = Get-Content -Raw (Join-Path $root 'VEZYX.GamingSuite\\MainWindow.xaml.cs')
+          $systemInsights = Get-Content -Raw (Join-Path $root 'VEZYX.GamingSuite\\Services\\SystemInsightsService.cs')
           $checks = @(
             @{ Name = 'overlay answer auto-scroll'; Text = $overlay; Required = @('SetAnswer(', 'ScrollToEnd()') },
             @{ Name = 'microphone selection and refresh'; Text = $overlay; Required = @('RefreshMicrophones()', 'SpeechInputService.CaptureAsync') },
@@ -595,7 +669,14 @@ jobs:
             @{ Name = 'Dota report map and separate events'; Text = $report; Required = @('map_name', 'Вард-плейсменты', 'Уничтожение зданий', 'ЗАМЕРЫ УРОНА ПО ОБЪЕКТАМ') },
             @{ Name = 'consistent Dota economy metric'; Text = $report; Required = @('BuildDotaEconomyChart(players.Value, out var economyMetric)', 'metricLabel = useNetworth') },
             @{ Name = 'separate session and capture logs'; Text = $capture; Required = @('capture-log.json', 'AutoCaptureEnabled && !AppSettingsService.Current.CompetitiveSafeMode', 'settings.CompetitiveSafeMode') },
-            @{ Name = 'accurate session time metrics'; Text = $overview; Required = @('totalGameTime', 'Время в фокусе', 'АКТИВНОСТЬ*') }
+            @{ Name = 'accurate session time metrics'; Text = $overview; Required = @('totalGameTime', 'Время в фокусе', 'АКТИВНОСТЬ*') },
+            @{ Name = 'multi-process game sessions'; Text = $session; Required = @('ActiveSessions', '_activeSessions', 'GetProcessIdentity', 'SamplePerformance(session, process, identity, now)') },
+            @{ Name = 'process identity persistence'; Text = $sessionModel; Required = @('ProcessId', 'ProcessStartedAtUtc') },
+            @{ Name = 'multi-game dashboard visibility'; Text = $overview; Required = @('ActiveSessions', 'одновременно запущено игр/процессов', 'PID') },
+            @{ Name = 'process-specific capture folders'; Text = $capture; Required = @('current.ProcessId') },
+            @{ Name = 'app-lifetime replay watcher'; Text = $mainWindow; Required = @('ReplayLibraryService.StartWatching();', 'ReplayLibraryService.StopWatching();') },
+            @{ Name = 'Replay Lab view-independent watcher'; Text = $lab; Required = @('ReplayLibraryService.IndexUpdated += OnIndexUpdated;', 'ReplayLibraryService.ShouldScan()') },
+            @{ Name = 'dynamic application version in evidence'; Text = $systemInsights; Required = @('AppVersion', 'Assembly.GetName().Version') }
           )
           foreach ($check in $checks) {
             foreach ($needle in $check.Required) {
@@ -605,6 +686,18 @@ jobs:
           }
           if ($overlay.Contains('_preview') -or $overlay.Contains('capturePath')) { throw 'Removed screenshot preview/path UI is still present.' }
           if ($capture.Contains('session-log.json')) { throw 'SessionCaptureService still writes the shared session log.' }
+          if ($lab.Contains('ReplayLibraryService.StopWatching()')) { throw 'Replay watcher is still stopped when navigating away from Replay Lab.' }
+          if ($systemInsights.Contains('VEZYX Gaming Suite 0.14.0')) { throw 'System evidence still contains a stale hard-coded application version.' }
+      - name: Set release version
+        shell: pwsh
+        run: |
+          $releaseVersion = '0.15.1'
+          [xml]$project = Get-Content -Raw $env:VEZYX_PROJECT
+          $versionNodes = @($project.SelectNodes('/Project/PropertyGroup/Version'))
+          if ($versionNodes.Count -eq 0) { throw 'Project Version property was not found.' }
+          foreach ($node in $versionNodes) { $node.InnerText = $releaseVersion }
+          $project.Save($env:VEZYX_PROJECT)
+          Write-Host "Set project version to $releaseVersion"
       - name: Show SDK information
         run: dotnet --info
       - name: Restore
@@ -630,25 +723,50 @@ jobs:
           [xml]$project = Get-Content -Raw $env:VEZYX_PROJECT
           $versions = @($project.SelectNodes('/Project/PropertyGroup/Version') | ForEach-Object { $_.InnerText.Trim() })
           Write-Host ("Detected project version(s): " + ($versions -join ', '))
-          if ($versions -notcontains '0.15.0') { throw ("Expected version 0.15.0, found: " + ($versions -join ', ')) }
+          if ($versions -notcontains '0.15.1') { throw ("Expected version 0.15.1, found: " + ($versions -join ', ')) }
           $exe = Join-Path (Join-Path $env:GITHUB_WORKSPACE 'artifacts\VEZYX-Gaming-Suite-win-x64') 'VEZYX Gaming Suite.exe'
           if (-not (Test-Path $exe)) { throw 'Published executable is missing.' }
       - name: Package patched source
         shell: pwsh
         run: |
-          $sourceZip = Join-Path $env:GITHUB_WORKSPACE 'artifacts\VEZYX-Gaming-Suite-0.15.0-source.zip'
-          Compress-Archive -Path (Join-Path $env:VEZYX_SOURCE_ROOT '*') -DestinationPath $sourceZip -Force
+          $sourceZip = Join-Path $env:GITHUB_WORKSPACE 'artifacts\VEZYX-Gaming-Suite-0.15.1-source.zip'
+          $sourceRoot = (Resolve-Path $env:VEZYX_SOURCE_ROOT).Path
+          Add-Type -AssemblyName System.IO.Compression
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          if (Test-Path -LiteralPath $sourceZip) { Remove-Item -LiteralPath $sourceZip -Force }
+          $archive = [System.IO.Compression.ZipFile]::Open($sourceZip, [System.IO.Compression.ZipArchiveMode]::Create)
+          try {
+            $excluded = @('bin', 'obj', '.vs', '.git', 'TestResults', 'artifacts', 'node_modules')
+            $files = Get-ChildItem -LiteralPath $sourceRoot -Recurse -File
+            foreach ($file in $files) {
+              $relative = $file.FullName.Substring($sourceRoot.Length).TrimStart([char[]]@('\', '/'))
+              $segments = $relative -split '[\\/]'
+              if (@($segments | Where-Object { $_ -in $excluded }).Count -gt 0) { continue }
+              $entryName = $relative.Replace([char]92, [char]47)
+              [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $file.FullName, $entryName, [System.IO.Compression.CompressionLevel]::Optimal) | Out-Null
+            }
+          }
+          finally { $archive.Dispose() }
+          if ((Get-Item -LiteralPath $sourceZip).Length -le 0) { throw 'Patched source archive is empty.' }
+          $archiveCheck = [System.IO.Compression.ZipFile]::OpenRead($sourceZip)
+          try {
+            $entryNames = @($archiveCheck.Entries | ForEach-Object { $_.FullName })
+            if ($entryNames -notcontains 'VEZYX.GamingSuite/VEZYX.GamingSuite.csproj') { throw 'Source archive does not contain the project file.' }
+            $generatedEntries = @($entryNames | Where-Object { $_ -match '(^|/)(bin|obj)/' })
+            if ($generatedEntries.Count -gt 0) { throw 'Source archive unexpectedly contains bin/obj build output.' }
+          }
+          finally { $archiveCheck.Dispose() }
       - name: Upload compiled application
         uses: actions/upload-artifact@v4
         with:
-          name: VEZYX-Gaming-Suite-0.15.0-win-x64
+          name: VEZYX-Gaming-Suite-0.15.1-win-x64
           path: artifacts/VEZYX-Gaming-Suite-win-x64/
           if-no-files-found: error
           retention-days: 14
       - name: Upload patched source
         uses: actions/upload-artifact@v4
         with:
-          name: VEZYX-Gaming-Suite-0.15.0-source
-          path: artifacts/VEZYX-Gaming-Suite-0.15.0-source.zip
+          name: VEZYX-Gaming-Suite-0.15.1-source
+          path: artifacts/VEZYX-Gaming-Suite-0.15.1-source.zip
           if-no-files-found: error
           retention-days: 14
