@@ -621,6 +621,29 @@ jobs:
           git apply $patch
           if ($LASTEXITCODE -ne 0) { throw 'Replay watcher lifecycle patch apply failed.' }
           Pop-Location
+      - name: Apply dynamic app version patch
+        shell: pwsh
+        run: |
+          $patchData = Join-Path $env:GITHUB_WORKSPACE '.github\patches\dynamic-app-version.patch.gz.b64'
+          if (-not (Test-Path -LiteralPath $patchData)) { throw 'Dynamic app version patch is missing.' }
+          $compressed = [Convert]::FromBase64String((Get-Content -Raw -LiteralPath $patchData).Trim())
+          $gzipPath = Join-Path $env:RUNNER_TEMP 'vezyx-dynamic-version.patch.gz'
+          [IO.File]::WriteAllBytes($gzipPath, $compressed)
+          $patch = Join-Path $env:RUNNER_TEMP 'vezyx-dynamic-version.patch'
+          $inputStream = [IO.File]::OpenRead($gzipPath)
+          try {
+            $gzip = [IO.Compression.GzipStream]::new($inputStream, [IO.Compression.CompressionMode]::Decompress)
+            try {
+              $outputStream = [IO.File]::Create($patch)
+              try { $gzip.CopyTo($outputStream) } finally { $outputStream.Dispose() }
+            } finally { $gzip.Dispose() }
+          } finally { $inputStream.Dispose() }
+          Push-Location $env:VEZYX_SOURCE_ROOT
+          git apply --check $patch
+          if ($LASTEXITCODE -ne 0) { throw 'Dynamic app version patch check failed.' }
+          git apply $patch
+          if ($LASTEXITCODE -ne 0) { throw 'Dynamic app version patch apply failed.' }
+          Pop-Location
       - name: Verify overlay and replay analysis wiring
         shell: pwsh
         run: |
@@ -635,6 +658,7 @@ jobs:
           $session = Get-Content -Raw (Join-Path $root 'VEZYX.GamingSuite\\Services\\GameSessionService.cs')
           $sessionModel = Get-Content -Raw (Join-Path $root 'VEZYX.GamingSuite\\Models\\GameSession.cs')
           $mainWindow = Get-Content -Raw (Join-Path $root 'VEZYX.GamingSuite\\MainWindow.xaml.cs')
+          $systemInsights = Get-Content -Raw (Join-Path $root 'VEZYX.GamingSuite\\Services\\SystemInsightsService.cs')
           $checks = @(
             @{ Name = 'overlay answer auto-scroll'; Text = $overlay; Required = @('SetAnswer(', 'ScrollToEnd()') },
             @{ Name = 'microphone selection and refresh'; Text = $overlay; Required = @('RefreshMicrophones()', 'SpeechInputService.CaptureAsync') },
@@ -651,7 +675,8 @@ jobs:
             @{ Name = 'multi-game dashboard visibility'; Text = $overview; Required = @('ActiveSessions', 'одновременно запущено игр/процессов', 'PID') },
             @{ Name = 'process-specific capture folders'; Text = $capture; Required = @('current.ProcessId') },
             @{ Name = 'app-lifetime replay watcher'; Text = $mainWindow; Required = @('ReplayLibraryService.StartWatching();', 'ReplayLibraryService.StopWatching();') },
-            @{ Name = 'Replay Lab view-independent watcher'; Text = $lab; Required = @('ReplayLibraryService.IndexUpdated += OnIndexUpdated;', 'ReplayLibraryService.ShouldScan()') }
+            @{ Name = 'Replay Lab view-independent watcher'; Text = $lab; Required = @('ReplayLibraryService.IndexUpdated += OnIndexUpdated;', 'ReplayLibraryService.ShouldScan()') },
+            @{ Name = 'dynamic application version in evidence'; Text = $systemInsights; Required = @('AppVersion', 'Assembly.GetName().Version') }
           )
           foreach ($check in $checks) {
             foreach ($needle in $check.Required) {
@@ -662,6 +687,7 @@ jobs:
           if ($overlay.Contains('_preview') -or $overlay.Contains('capturePath')) { throw 'Removed screenshot preview/path UI is still present.' }
           if ($capture.Contains('session-log.json')) { throw 'SessionCaptureService still writes the shared session log.' }
           if ($lab.Contains('ReplayLibraryService.StopWatching()')) { throw 'Replay watcher is still stopped when navigating away from Replay Lab.' }
+          if ($systemInsights.Contains('VEZYX Gaming Suite 0.14.0')) { throw 'System evidence still contains a stale hard-coded application version.' }
       - name: Set release version
         shell: pwsh
         run: |
