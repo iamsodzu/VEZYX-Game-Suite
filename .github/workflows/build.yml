@@ -454,7 +454,7 @@ jobs:
           git apply $patch
           if ($LASTEXITCODE -ne 0) { throw 'Replay report map patch apply failed.' }
           Pop-Location
-      - name: Apply consistent Dota economy chart metric patch
+      - name: Apply consistent Dota economy chart metric patch (CI-rebased)
         shell: pwsh
         run: |
           $patchData = Join-Path $env:GITHUB_WORKSPACE '.github\\patches\\replay-economy-chart.patch.gz.b64'
