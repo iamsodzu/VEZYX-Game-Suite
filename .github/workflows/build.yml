@@ -678,6 +678,7 @@ jobs:
         run: |
           $root = $env:VEZYX_SOURCE_ROOT
           $overlay = Get-Content -Raw (Join-Path $root 'VEZYX.GamingSuite\\Views\\OverlayWindow.cs')
+          $speech = Get-Content -Raw (Join-Path $root 'VEZYX.GamingSuite\\Services\\SpeechInputService.cs')
           $coach = Get-Content -Raw (Join-Path $root 'VEZYX.GamingSuite\\Services\\GameCoachService.cs')
           $context = Get-Content -Raw (Join-Path $root 'VEZYX.GamingSuite\\Services\\ReplayAiContextBuilder.cs')
           $lab = Get-Content -Raw (Join-Path $root 'VEZYX.GamingSuite\\Views\\ReplayLabView.cs')
@@ -691,6 +692,7 @@ jobs:
           $checks = @(
             @{ Name = 'overlay answer auto-scroll'; Text = $overlay; Required = @('SetAnswer(', 'ScrollToEnd()') },
             @{ Name = 'microphone selection and refresh'; Text = $overlay; Required = @('RefreshMicrophones()', 'SpeechInputService.CaptureUntilReleasedAsync', 'PreviewMouseLeftButtonUp') },
+            @{ Name = 'push-to-talk release and bounded capture'; Text = $speech; Required = @('CaptureUntilReleasedAsync', 'Task.WhenAny(releaseSignal, timeout, stopped.Task)', 'TimeSpan.FromSeconds(30)') },
             @{ Name = 'serialized overlay analysis'; Text = $overlay; Required = @('_analysisBusy', 'Interlocked.Exchange') },
             @{ Name = 'focused Auto Coach'; Text = $coach; Required = @('BuildAutoCoachQuestion', '[AUTO_COACH]') },
             @{ Name = 'event-first Dota evidence'; Text = $context; Required = @('MATCH SWING EVENTS', 'Text(p, stats', 'SerializeCompact', 'sampled {parts.Count}') },
