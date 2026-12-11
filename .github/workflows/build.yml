@@ -574,6 +574,30 @@ jobs:
           git apply $patch
           if ($LASTEXITCODE -ne 0) { throw 'Overview accuracy patch apply failed.' }
           Pop-Location
+      - name: Apply multi-game session tracking patch
+        shell: pwsh
+        run: |
+          $patchData = Join-Path $env:GITHUB_WORKSPACE '.github\patches\multi-game-session-tracking.patch.gz.b64'
+          if (-not (Test-Path -LiteralPath $patchData)) { throw 'Multi-game session tracking patch is missing.' }
+          $encoded = (Get-Content -Raw -LiteralPath $patchData).Trim()
+          $compressed = [Convert]::FromBase64String($encoded)
+          $gzipPath = Join-Path $env:RUNNER_TEMP 'vezyx-multi-game-session.patch.gz'
+          [IO.File]::WriteAllBytes($gzipPath, $compressed)
+          $patch = Join-Path $env:RUNNER_TEMP 'vezyx-multi-game-session.patch'
+          $inputStream = [IO.File]::OpenRead($gzipPath)
+          try {
+            $gzip = [IO.Compression.GzipStream]::new($inputStream, [IO.Compression.CompressionMode]::Decompress)
+            try {
+              $outputStream = [IO.File]::Create($patch)
+              try { $gzip.CopyTo($outputStream) } finally { $outputStream.Dispose() }
+            } finally { $gzip.Dispose() }
+          } finally { $inputStream.Dispose() }
+          Push-Location $env:VEZYX_SOURCE_ROOT
+          git apply --check $patch
+          if ($LASTEXITCODE -ne 0) { throw 'Multi-game session tracking patch check failed.' }
+          git apply $patch
+          if ($LASTEXITCODE -ne 0) { throw 'Multi-game session tracking patch apply failed.' }
+          Pop-Location
       - name: Verify overlay and replay analysis wiring
         shell: pwsh
         run: |
@@ -585,6 +609,8 @@ jobs:
           $report = Get-Content -Raw (Join-Path $root 'VEZYX.GamingSuite\\Views\\ReplayReportView.cs')
           $capture = Get-Content -Raw (Join-Path $root 'VEZYX.GamingSuite\\Services\\SessionCaptureService.cs')
           $overview = Get-Content -Raw (Join-Path $root 'VEZYX.GamingSuite\\Views\\OverviewView.cs')
+          $session = Get-Content -Raw (Join-Path $root 'VEZYX.GamingSuite\\Services\\GameSessionService.cs')
+          $sessionModel = Get-Content -Raw (Join-Path $root 'VEZYX.GamingSuite\\Models\\GameSession.cs')
           $checks = @(
             @{ Name = 'overlay answer auto-scroll'; Text = $overlay; Required = @('SetAnswer(', 'ScrollToEnd()') },
             @{ Name = 'microphone selection and refresh'; Text = $overlay; Required = @('RefreshMicrophones()', 'SpeechInputService.CaptureAsync') },
@@ -595,7 +621,11 @@ jobs:
             @{ Name = 'Dota report map and separate events'; Text = $report; Required = @('map_name', 'Вард-плейсменты', 'Уничтожение зданий', 'ЗАМЕРЫ УРОНА ПО ОБЪЕКТАМ') },
             @{ Name = 'consistent Dota economy metric'; Text = $report; Required = @('BuildDotaEconomyChart(players.Value, out var economyMetric)', 'metricLabel = useNetworth') },
             @{ Name = 'separate session and capture logs'; Text = $capture; Required = @('capture-log.json', 'AutoCaptureEnabled && !AppSettingsService.Current.CompetitiveSafeMode', 'settings.CompetitiveSafeMode') },
-            @{ Name = 'accurate session time metrics'; Text = $overview; Required = @('totalGameTime', 'Время в фокусе', 'АКТИВНОСТЬ*') }
+            @{ Name = 'accurate session time metrics'; Text = $overview; Required = @('totalGameTime', 'Время в фокусе', 'АКТИВНОСТЬ*') },
+            @{ Name = 'multi-process game sessions'; Text = $session; Required = @('ActiveSessions', '_activeSessions', 'GetProcessIdentity', 'SamplePerformance(session, process, identity, now)') },
+            @{ Name = 'process identity persistence'; Text = $sessionModel; Required = @('ProcessId', 'ProcessStartedAtUtc') },
+            @{ Name = 'multi-game dashboard visibility'; Text = $overview; Required = @('ActiveSessions', 'одновременно запущено игр/процессов', 'PID') },
+            @{ Name = 'process-specific capture folders'; Text = $capture; Required = @('current.ProcessId') }
           )
           foreach ($check in $checks) {
             foreach ($needle in $check.Required) {
