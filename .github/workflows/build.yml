@@ -797,7 +797,7 @@ jobs:
       - name: Upload patched source
         uses: actions/upload-artifact@v4
         with:
-          name: VEZYX-Gaming-Suite-0.15.2-source
-          path: artifacts/VEZYX-Gaming-Suite-0.15.2-source.zip
+          name: VEZYX-Gaming-Suite-0.15.3-source
+          path: artifacts/VEZYX-Gaming-Suite-0.15.3-source.zip
           if-no-files-found: error
           retention-days: 14
