@@ -238,7 +238,7 @@ jobs:
           git apply $patch
           if ($LASTEXITCODE -ne 0) { throw 'Overlay request-gate patch apply failed.' }
           Pop-Location
-      - name: Apply Auto Coach focus-resume scheduling patch
+      - name: Apply Auto Coach focus-resume scheduling patch (corrected payload)
         shell: pwsh
         run: |
           $patchData = Join-Path $env:GITHUB_WORKSPACE '.github\\patches\\overlay-coach-scheduling.patch.gz.b64'
