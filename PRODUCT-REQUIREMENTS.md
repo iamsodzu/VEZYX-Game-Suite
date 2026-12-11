@@ -8,6 +8,16 @@ VEZYX is a configurable, hybrid gaming suite: a lightweight background companion
 
 The user's PC is the first target; architecture should remain portable to other configurations.
 
+## Intended daily workflow
+
+1. VEZYX may start with Windows when the user enables that option. It initializes lightweight local services and detects multiple game processes and relevant companion applications.
+2. It displays detected games but does not automatically navigate to another section or take control away from the user.
+3. During play, the user opens/pins the configurable overlay with a hotkey. The overlay can show a dense but configurable set of system/game metrics.
+4. The AI answers questions on demand. Proactive coaching is available as an opt-in per-game/per-feature mode, uses push-to-talk for voice input, and reports confidence when evidence is incomplete.
+5. The app records lightweight session metrics. Deep replay analysis is never started automatically: the user explicitly selects a replay and starts analysis.
+6. After a match, the user gets an evidence-based report, event timeline, recurring-pattern analysis and long-term progress tracking.
+
+
 ## Performance, AI and privacy
 
 - Gaming performance has priority over background intelligence. During gameplay the application must remain practically unnoticeable; expensive work is deferred until after a session.
