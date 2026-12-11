@@ -583,6 +583,8 @@ jobs:
           $context = Get-Content -Raw (Join-Path $root 'VEZYX.GamingSuite\\Services\\ReplayAiContextBuilder.cs')
           $lab = Get-Content -Raw (Join-Path $root 'VEZYX.GamingSuite\\Views\\ReplayLabView.cs')
           $report = Get-Content -Raw (Join-Path $root 'VEZYX.GamingSuite\\Views\\ReplayReportView.cs')
+          $capture = Get-Content -Raw (Join-Path $root 'VEZYX.GamingSuite\\Services\\SessionCaptureService.cs')
+          $overview = Get-Content -Raw (Join-Path $root 'VEZYX.GamingSuite\\Views\\OverviewView.cs')
           $checks = @(
             @{ Name = 'overlay answer auto-scroll'; Text = $overlay; Required = @('SetAnswer(', 'ScrollToEnd()') },
             @{ Name = 'microphone selection and refresh'; Text = $overlay; Required = @('RefreshMicrophones()', 'SpeechInputService.CaptureAsync') },
@@ -591,7 +593,9 @@ jobs:
             @{ Name = 'event-first Dota evidence'; Text = $context; Required = @('MATCH SWING EVENTS', 'Text(p, stats', 'SerializeCompact', 'sampled {parts.Count}') },
             @{ Name = 'AI result visible'; Text = $lab; Required = @('_aiReport.IsExpanded = true', 'ScrollToEnd()') },
             @{ Name = 'Dota report map and separate events'; Text = $report; Required = @('map_name', 'Вард-плейсменты', 'Уничтожение зданий', 'ЗАМЕРЫ УРОНА ПО ОБЪЕКТАМ') },
-            @{ Name = 'consistent Dota economy metric'; Text = $report; Required = @('BuildDotaEconomyChart(players.Value, out var economyMetric)', 'metricLabel = useNetworth') }
+            @{ Name = 'consistent Dota economy metric'; Text = $report; Required = @('BuildDotaEconomyChart(players.Value, out var economyMetric)', 'metricLabel = useNetworth') },
+            @{ Name = 'separate session and capture logs'; Text = $capture; Required = @('capture-log.json', 'CompetitiveSafeMode') },
+            @{ Name = 'accurate session time metrics'; Text = $overview; Required = @('totalGameTime', 'Время в фокусе по дням', 'АКТИВНОСТЬ*') }
           )
           foreach ($check in $checks) {
             foreach ($needle in $check.Required) {
