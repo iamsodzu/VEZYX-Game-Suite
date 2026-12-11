@@ -502,6 +502,32 @@ jobs:
           git apply $patch
           if ($LASTEXITCODE -ne 0) { throw 'Auto Coach prompt mode patch apply failed.' }
           Pop-Location
+      - name: Verify overlay and replay analysis wiring
+        shell: pwsh
+        run: |
+          $root = $env:VEZYX_SOURCE_ROOT
+          $overlay = Get-Content -Raw (Join-Path $root 'VEZYX.GamingSuite\\Views\\OverlayWindow.cs')
+          $coach = Get-Content -Raw (Join-Path $root 'VEZYX.GamingSuite\\Services\\GameCoachService.cs')
+          $context = Get-Content -Raw (Join-Path $root 'VEZYX.GamingSuite\\Services\\ReplayAiContextBuilder.cs')
+          $lab = Get-Content -Raw (Join-Path $root 'VEZYX.GamingSuite\\Views\\ReplayLabView.cs')
+          $report = Get-Content -Raw (Join-Path $root 'VEZYX.GamingSuite\\Views\\ReplayReportView.cs')
+          $checks = @(
+            @{ Name = 'overlay answer auto-scroll'; Text = $overlay; Required = @('SetAnswer(', 'ScrollToEnd()') },
+            @{ Name = 'microphone selection and refresh'; Text = $overlay; Required = @('RefreshMicrophones()', 'SpeechInputService.CaptureAsync') },
+            @{ Name = 'serialized overlay analysis'; Text = $overlay; Required = @('_analysisBusy', 'Interlocked.Exchange') },
+            @{ Name = 'focused Auto Coach'; Text = $coach; Required = @('BuildAutoCoachQuestion', '[AUTO_COACH]') },
+            @{ Name = 'event-first Dota evidence'; Text = $context; Required = @('MATCH SWING EVENTS', 'Text(p, stats', 'SerializeCompact', 'sampled {parts.Count}') },
+            @{ Name = 'AI result visible'; Text = $lab; Required = @('_aiReport.IsExpanded = true', 'ScrollToEnd()') },
+            @{ Name = 'Dota report map and separate events'; Text = $report; Required = @('map_name', 'Вард-плейсменты', 'Уничтожение зданий', 'ЗАМЕРЫ УРОНА ПО ОБЪЕКТАМ') },
+            @{ Name = 'consistent Dota economy metric'; Text = $report; Required = @('BuildDotaEconomyChart(players.Value, out var economyMetric)', 'metricLabel = useNetworth') }
+          )
+          foreach ($check in $checks) {
+            foreach ($needle in $check.Required) {
+              if (-not $check.Text.Contains($needle)) { throw "Verification failed: $($check.Name) missing '$needle'." }
+            }
+            Write-Host "PASS: $($check.Name)"
+          }
+          if ($overlay.Contains('_preview') -or $overlay.Contains('capturePath')) { throw 'Removed screenshot preview/path UI is still present.' }
       - name: Show SDK information
         run: dotnet --info
       - name: Restore
