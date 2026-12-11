@@ -719,6 +719,29 @@ jobs:
           if ($capture.Contains('session-log.json')) { throw 'SessionCaptureService still writes the shared session log.' }
           if ($lab.Contains('ReplayLibraryService.StopWatching()')) { throw 'Replay watcher is still stopped when navigating away from Replay Lab.' }
           if ($systemInsights.Contains('VEZYX Gaming Suite 0.14.0')) { throw 'System evidence still contains a stale hard-coded application version.' }
+      - name: Inspect UI source for redesign
+        shell: pwsh
+        run: |
+          $root = $env:VEZYX_SOURCE_ROOT
+          $files = @(
+            'VEZYX.GamingSuite\\App.xaml',
+            'VEZYX.GamingSuite\\MainWindow.xaml',
+            'VEZYX.GamingSuite\\MainWindow.xaml.cs',
+            'VEZYX.GamingSuite\\Views\\OverviewView.cs',
+            'VEZYX.GamingSuite\\Views\\ReplayLabView.cs'
+          )
+          foreach ($relative in $files) {
+            $path = Join-Path $root $relative
+            if (Test-Path -LiteralPath $path) {
+              Write-Host ("===== BEGIN " + $relative + " =====")
+              Get-Content -Raw -LiteralPath $path
+              Write-Host ("===== END " + $relative + " =====")
+            }
+          }
+          Write-Host '===== XAML FILE INVENTORY ====='
+          Get-ChildItem -LiteralPath $root -Recurse -Filter '*.xaml' -File | ForEach-Object {
+            Write-Host $_.FullName.Substring($root.Length)
+          }
       - name: Set release version
         shell: pwsh
         run: |
