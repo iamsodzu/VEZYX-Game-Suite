@@ -1,13 +1,14 @@
 # VEZYX Gaming Suite — Functional Audit Status
 
-Audit snapshot: VEZYX 0.16.0 on `main` (commit `c502cfcead58b08365fd9986750921bcd57dae56`, 2026-12-11). This is a source/CI audit, not a claim that every feature has been exercised on the user's Windows PC.
+Audit snapshot: VEZYX 0.16.1 on `main` (commit `d60f038d26ad7172d304ecfc3de869b0664c7d63`, 2026-12-12). This is a source/CI audit, not a claim that every feature has been exercised on the user's Windows PC.
 
 ## Current release and verified CI scope
 
 - The 0.15.1 multi-game session tracking, application-lifetime replay watchers, version metadata and clean source packaging are included in the current build.
 - The 0.15.3 overlay response follow-tail fix and hold-to-talk voice capture are included. Push-to-talk stops on release, device stop or the 30-second safety timeout; capture uses the local Windows speech recognizer.
-- The 0.16.0 visual refresh is merged into `main`: navigation grouping, graphite/indigo/cyan design system, consistent control states, tighter typography and responsive overview metrics.
-- GitHub Actions run 165 (run ID `48827854057`) completed successfully for `main`. It applied all source patches, ran overlay/replay wiring checks, restored, built Release, published self-contained Windows x64, verified the release and uploaded both application and source artifacts.
+- The 0.16.0 visual refresh established the graphite/indigo/cyan design system and refreshed the overview.
+- VEZYX 0.16.1 replaces the 14-item sidebar with seven top-level destinations, contextual sub-navigation and a default Simple mode. Expert mode reveals technical destinations. Page headings and descriptions now live in the application shell, avoiding duplicate headings inside views.
+- GitHub Actions run `48970674062` completed successfully for `main`. It applied the navigation and replay timeline patches, restored, built Release, published self-contained Windows x64, verified version `0.16.1`, packaged source and uploaded both application and source artifacts.
 - CI success proves patch application and compilation/publication. It does not replace runtime validation on the target PC, real replay fixtures, anti-cheat compatibility checks or FPS/frametime A/B measurements.
 
 ## Confirmed functional gaps — implementation queue
@@ -15,7 +16,7 @@ Audit snapshot: VEZYX 0.16.0 on `main` (commit `c502cfcead58b08365fd9986750921bc
 ### 1. Replay Intelligence Center — first full-release priority
 
 1. **Native replay parsing is game-limited.** Structured parsers currently cover Dota 2 and CS2. Other games may be indexed, but must not be presented as having equivalent native event/statistics parsing.
-2. **The event report is not yet a navigable match timeline.** Events are available in structured tables and replay evidence sampling is improved, but a unified time ruler, useful filtering, selected-event detail and reliable navigation to a chosen moment remain incomplete. Do not describe evidence sampling as replay scrubbing.
+2. **The first unified event timeline is present, but it is not replay scrubbing.** The 0.16.0 report now combines supported event categories on a time ruler, provides a category filter, sortable event table, selected-event details and an untimed-event count. Timeline markers do not seek the game client or control playback. Reliable timestamp semantics, player/team filters, real-demo validation and jump-to-moment behavior remain outstanding.
 3. **Replay metadata is partial.** File identity, path, size, timestamps, hash/deduplication and supported parser metadata are available in different stages. Player/team/map/mode/hero metadata is not universal.
 4. **Long-term player development is incomplete.** Cross-match trend aggregation, recurring-error detection and evidence-backed progression reports remain to be implemented.
 5. **Map visualization is partial.** Dota position data is preserved, but a proper map-backed movement explorer/heatmap is outstanding. CS2 coordinates are not yet a radar-backed tactical map.
