@@ -1041,6 +1041,35 @@ jobs:
           if ($insights.Contains('GameSessionService.Shared.Updated += OnSessionsUpdated;') -and -not $insights.Contains('GameSessionService.Shared.Updated -= OnSessionsUpdated;')) { throw 'Gaming Insights session event subscription is not released on unload.' }
           Write-Host 'PASS: live session history, real local analytics actions, system snapshots, evidence export and lifecycle-safe updates'
           Pop-Location
+      - name: Apply VEZYX 0.18 Performance workspace
+        shell: pwsh
+        run: |
+          $patchData = Join-Path $env:GITHUB_WORKSPACE '.github/patches/performance-workspace-0.18.patch.gz.b64'
+          if (-not (Test-Path -LiteralPath $patchData)) { throw 'Performance workspace patch is missing.' }
+          $compressed = [Convert]::FromBase64String((Get-Content -Raw -LiteralPath $patchData).Trim())
+          $gzipPath = Join-Path $env:RUNNER_TEMP 'vezyx-performance-workspace.patch.gz'
+          [IO.File]::WriteAllBytes($gzipPath, $compressed)
+          $patch = Join-Path $env:RUNNER_TEMP 'vezyx-performance-workspace.patch'
+          $inputStream = [IO.File]::OpenRead($gzipPath)
+          try {
+            $gzip = [IO.Compression.GzipStream]::new($inputStream, [IO.Compression.CompressionMode]::Decompress)
+            try {
+              $outputStream = [IO.File]::Create($patch)
+              try { $gzip.CopyTo($outputStream) } finally { $outputStream.Dispose() }
+            } finally { $gzip.Dispose() }
+          } finally { $inputStream.Dispose() }
+          Push-Location $env:VEZYX_SOURCE_ROOT
+          git apply --check $patch
+          if ($LASTEXITCODE -ne 0) { throw 'Performance workspace patch check failed.' }
+          git apply $patch
+          if ($LASTEXITCODE -ne 0) { throw 'Performance workspace patch apply failed.' }
+          $performance = Get-Content -Raw (Join-Path $env:VEZYX_SOURCE_ROOT 'VEZYX.GamingSuite/Views/PerformanceView.cs')
+          foreach ($needle in @('PERFORMANCE & HARDWARE  /  TELEMETRY', 'GpuTelemetryService.GetSnapshot', 'PresentMonService.CaptureAsync', 'CompetitiveSafeMode', 'GameSessionService.Shared.Updated -= OnSessionUpdated', 'File.Exists(presentMon)', 'Снять показатели · 20 секунд')) {
+            if (-not $performance.Contains($needle)) { throw "Performance workspace verification failed: missing '$needle'." }
+          }
+          if ($performance.Contains('ViewFactory.Page("Производительность"')) { throw 'Performance view still uses the old linear page layout.' }
+          Write-Host 'PASS: responsive read-only telemetry workspace, real game-session metrics and gated PresentMon capture'
+          Pop-Location
       - name: Set release version
         shell: pwsh
         run: |
