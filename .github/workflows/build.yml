@@ -397,8 +397,7 @@ jobs:
             $gzip = [IO.Compression.GzipStream]::new($inputStream, [IO.Compression.CompressionMode]::Decompress)
             try {
               $outputStream = [IO.File]::Create($patch)
-              try { $gzip.CopyTo($outputStream) } finally { $outputStream.Dispose() }
-            } finally { $gzip.Dispose() }
+              try { $gzip.CopyTo($outputStream) } finally { $outputStream.Dispose() }            } finally { $gzip.Dispose() }
           } finally { $inputStream.Dispose() }
           Push-Location $env:VEZYX_SOURCE_ROOT
           git apply --check $patch
@@ -797,8 +796,7 @@ jobs:
           Write-Host 'PASS: replay event timeline, reliable timestamps, untimed events and non-seeking disclosure'
           Pop-Location
       - name: Apply VEZYX 0.17 visual identity and layout redesign
-        shell: pwsh
-        run: |
+        shell: pwsh        run: |
           $partsDir = Join-Path $env:GITHUB_WORKSPACE '.github\\patches'
           $parts = Get-ChildItem -LiteralPath $partsDir -Filter 'ui-redesign-0.17.part*' -File | Sort-Object Name
           if ($parts.Count -ne 5) { throw 'VEZYX 0.17 visual redesign patch parts are missing.' }
@@ -982,6 +980,35 @@ jobs:
           }
           if ($replay.Contains('_aiReview.IsEnabled = !string.IsNullOrWhiteSpace(_lastParsedJson);')) { throw 'AI review is not bound to the selected replay.' }
           Write-Host 'PASS: replay library/inspector composition, parser/report wiring, selected-file AI binding and advanced media tools'
+          Pop-Location
+      - name: Apply VEZYX 0.18 Replay Report workspace
+        shell: pwsh
+        run: |
+          $patchData = Join-Path $env:GITHUB_WORKSPACE '.github/patches/replay-report-workspace-0.18.patch.gz.b64'
+          if (-not (Test-Path -LiteralPath $patchData)) { throw 'Replay report workspace patch is missing.' }
+          $compressed = [Convert]::FromBase64String((Get-Content -Raw -LiteralPath $patchData).Trim())
+          $gzipPath = Join-Path $env:RUNNER_TEMP 'vezyx-replay-report-workspace.patch.gz'
+          [IO.File]::WriteAllBytes($gzipPath, $compressed)
+          $patch = Join-Path $env:RUNNER_TEMP 'vezyx-replay-report-workspace.patch'
+          $inputStream = [IO.File]::OpenRead($gzipPath)
+          try {
+            $gzip = [IO.Compression.GzipStream]::new($inputStream, [IO.Compression.CompressionMode]::Decompress)
+            try {
+              $outputStream = [IO.File]::Create($patch)
+              try { $gzip.CopyTo($outputStream) } finally { $outputStream.Dispose() }
+            } finally { $gzip.Dispose() }
+          } finally { $inputStream.Dispose() }
+          Push-Location $env:VEZYX_SOURCE_ROOT
+          git apply --check $patch
+          if ($LASTEXITCODE -ne 0) { throw 'Replay report workspace patch check failed.' }
+          git apply $patch
+          if ($LASTEXITCODE -ne 0) { throw 'Replay report workspace patch apply failed.' }
+          $report = Get-Content -Raw (Join-Path $env:VEZYX_SOURCE_ROOT 'VEZYX.GamingSuite/Views/ReplayReportView.cs')
+          foreach ($needle in @('REPLAY INTELLIGENCE  /  MATCH REPORT', 'Игроки и статистика', 'BuildEventTimeline(root, duration)', 'Событий в сводке:', 'playerWorkspace', 'ПОБЕДА RADIANT', 'objective_damage_events')) {
+            if (-not $report.Contains($needle)) { throw "Replay report verification failed: missing '$needle'." }
+          }
+          if ($report.Contains('AddEventTab(')) { throw 'Replay report still exposes the fragmented per-event top-level tab helper.' }
+          Write-Host 'PASS: unified match identity header, compact report navigation, nested scoreboards and consolidated event timeline'
           Pop-Location
       - name: Set release version
         shell: pwsh
