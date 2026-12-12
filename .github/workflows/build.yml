@@ -742,6 +742,29 @@ jobs:
           git apply $patch
           if ($LASTEXITCODE -ne 0) { throw 'VEZYX 0.16 UI patch apply failed.' }
           Pop-Location
+      - name: Apply simplified user-friendly navigation patch
+        shell: pwsh
+        run: |
+          $patchData = Join-Path $env:GITHUB_WORKSPACE '.github\\patches\\friendly-navigation.patch.gz.b64'
+          if (-not (Test-Path -LiteralPath $patchData)) { throw 'Friendly navigation patch is missing.' }
+          $compressed = [Convert]::FromBase64String((Get-Content -Raw -LiteralPath $patchData).Trim())
+          $gzipPath = Join-Path $env:RUNNER_TEMP 'vezyx-friendly-navigation.patch.gz'
+          [IO.File]::WriteAllBytes($gzipPath, $compressed)
+          $patch = Join-Path $env:RUNNER_TEMP 'vezyx-friendly-navigation.patch'
+          $inputStream = [IO.File]::OpenRead($gzipPath)
+          try {
+            $gzip = [IO.Compression.GzipStream]::new($inputStream, [IO.Compression.CompressionMode]::Decompress)
+            try {
+              $outputStream = [IO.File]::Create($patch)
+              try { $gzip.CopyTo($outputStream) } finally { $outputStream.Dispose() }
+            } finally { $gzip.Dispose() }
+          } finally { $inputStream.Dispose() }
+          Push-Location $env:VEZYX_SOURCE_ROOT
+          git apply --check $patch
+          if ($LASTEXITCODE -ne 0) { throw 'Friendly navigation patch check failed.' }
+          git apply $patch
+          if ($LASTEXITCODE -ne 0) { throw 'Friendly navigation patch apply failed.' }
+          Pop-Location
       - name: Apply replay event timeline patch
         shell: pwsh
         run: |
