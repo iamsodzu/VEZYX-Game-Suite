@@ -1012,6 +1012,35 @@ jobs:
           if ($report.Contains('AddEventTab(')) { throw 'Replay report still exposes the fragmented per-event top-level tab helper.' }
           Write-Host 'PASS: unified match identity header, compact report navigation, nested scoreboards and consolidated event timeline'
           Pop-Location
+      - name: Apply VEZYX 0.18 Gaming Insights workspace
+        shell: pwsh
+        run: |
+          $patchData = Join-Path $env:GITHUB_WORKSPACE '.github/patches/insights-workspace-0.18.patch.gz.b64'
+          if (-not (Test-Path -LiteralPath $patchData)) { throw 'Gaming Insights workspace patch is missing.' }
+          $compressed = [Convert]::FromBase64String((Get-Content -Raw -LiteralPath $patchData).Trim())
+          $gzipPath = Join-Path $env:RUNNER_TEMP 'vezyx-insights-workspace.patch.gz'
+          [IO.File]::WriteAllBytes($gzipPath, $compressed)
+          $patch = Join-Path $env:RUNNER_TEMP 'vezyx-insights-workspace.patch'
+          $inputStream = [IO.File]::OpenRead($gzipPath)
+          try {
+            $gzip = [IO.Compression.GzipStream]::new($inputStream, [IO.Compression.CompressionMode]::Decompress)
+            try {
+              $outputStream = [IO.File]::Create($patch)
+              try { $gzip.CopyTo($outputStream) } finally { $outputStream.Dispose() }
+            } finally { $gzip.Dispose() }
+          } finally { $inputStream.Dispose() }
+          Push-Location $env:VEZYX_SOURCE_ROOT
+          git apply --check $patch
+          if ($LASTEXITCODE -ne 0) { throw 'Gaming Insights workspace patch check failed.' }
+          git apply $patch
+          if ($LASTEXITCODE -ne 0) { throw 'Gaming Insights workspace patch apply failed.' }
+          $insights = Get-Content -Raw (Join-Path $env:VEZYX_SOURCE_ROOT 'VEZYX.GamingSuite/Views/InsightsView.cs')
+          foreach ($needle in @('Игровая аналитика', 'Последние игровые сессии', 'GameSessionService.Shared.Updated', 'AppSettingsService.Changed', 'Gaming Autopsy', 'Resource Negotiator', 'Causal Lab', 'SaveSystemSnapshotAsync', 'ExportEvidencePackAsync')) {
+            if (-not $insights.Contains($needle)) { throw "Gaming Insights verification failed: missing '$needle'." }
+          }
+          if ($insights.Contains('GameSessionService.Shared.Updated += OnSessionsUpdated;') -and -not $insights.Contains('GameSessionService.Shared.Updated -= OnSessionsUpdated;')) { throw 'Gaming Insights session event subscription is not released on unload.' }
+          Write-Host 'PASS: live session history, real local analytics actions, system snapshots, evidence export and lifecycle-safe updates'
+          Pop-Location
       - name: Set release version
         shell: pwsh
         run: |
