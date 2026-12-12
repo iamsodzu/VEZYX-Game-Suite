@@ -2,6 +2,13 @@
 
 Audit snapshot: VEZYX 0.16.1 on `main` (commit `d60f038d26ad7172d304ecfc3de869b0664c7d63`, 2026-12-12). This is a source/CI audit, not a claim that every feature has been exercised on the user's Windows PC.
 
+## Visual release 0.17.0
+
+- The 0.17.0 visual redesign uses the VEZYX midnight-blue / violet / restrained-cyan identity, flatter content sections, selective depth and slim themed scrollbars.
+- Overview hierarchy, game-profile status composition and Overlay question/action hierarchy were redesigned. The Overlay question now uses a placeholder and microphone items use the friendly device name.
+- GitHub Actions run 48979883546 completed successfully: patch application, source-level regression checks, .NET restore, Release build, self-contained Windows x64 publish, version verification and source packaging all passed.
+- CI success confirms compilation and packaging. It does not replace visual runtime testing on the target PC, multi-resolution checks or in-game performance measurements.
+
 ## Current release and verified CI scope
 
 - The 0.15.1 multi-game session tracking, application-lifetime replay watchers, version metadata and clean source packaging are included in the current build.
