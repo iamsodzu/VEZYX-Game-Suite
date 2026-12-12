@@ -831,13 +831,13 @@ jobs:
           [xml]$project = Get-Content -Raw $env:VEZYX_PROJECT
           $versions = @($project.SelectNodes('/Project/PropertyGroup/Version') | ForEach-Object { $_.InnerText.Trim() })
           Write-Host ("Detected project version(s): " + ($versions -join ', '))
-          if ($versions -notcontains '0.16.0') { throw ("Expected version 0.16.0, found: " + ($versions -join ', ')) }
+          if ($versions -notcontains '0.16.1') { throw ("Expected version 0.16.1, found: " + ($versions -join ', ')) }
           $exe = Join-Path (Join-Path $env:GITHUB_WORKSPACE 'artifacts\VEZYX-Gaming-Suite-win-x64') 'VEZYX Gaming Suite.exe'
           if (-not (Test-Path $exe)) { throw 'Published executable is missing.' }
       - name: Package patched source
         shell: pwsh
         run: |
-          $sourceZip = Join-Path $env:GITHUB_WORKSPACE 'artifacts\VEZYX-Gaming-Suite-0.16.0-source.zip'
+          $sourceZip = Join-Path $env:GITHUB_WORKSPACE 'artifacts\VEZYX-Gaming-Suite-0.16.1-source.zip'
           $sourceRoot = (Resolve-Path $env:VEZYX_SOURCE_ROOT).Path
           Add-Type -AssemblyName System.IO.Compression
           Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -867,14 +867,14 @@ jobs:
       - name: Upload compiled application
         uses: actions/upload-artifact@v4
         with:
-          name: VEZYX-Gaming-Suite-0.16.0-win-x64
+          name: VEZYX-Gaming-Suite-0.16.1-win-x64
           path: artifacts/VEZYX-Gaming-Suite-win-x64/
           if-no-files-found: error
           retention-days: 14
       - name: Upload patched source
         uses: actions/upload-artifact@v4
         with:
-          name: VEZYX-Gaming-Suite-0.16.0-source
-          path: artifacts/VEZYX-Gaming-Suite-0.16.0-source.zip
+          name: VEZYX-Gaming-Suite-0.16.1-source
+          path: artifacts/VEZYX-Gaming-Suite-0.16.1-source.zip
           if-no-files-found: error
           retention-days: 14
