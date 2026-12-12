@@ -799,7 +799,7 @@ jobs:
       - name: Set release version
         shell: pwsh
         run: |
-          $releaseVersion = '0.16.0'
+          $releaseVersion = '0.16.1'
           [xml]$project = Get-Content -Raw $env:VEZYX_PROJECT
           $versionNodes = @($project.SelectNodes('/Project/PropertyGroup/Version'))
           if ($versionNodes.Count -eq 0) { throw 'Project Version property was not found.' }
