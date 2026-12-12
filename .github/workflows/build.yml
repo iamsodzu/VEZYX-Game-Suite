@@ -397,7 +397,8 @@ jobs:
             $gzip = [IO.Compression.GzipStream]::new($inputStream, [IO.Compression.CompressionMode]::Decompress)
             try {
               $outputStream = [IO.File]::Create($patch)
-              try { $gzip.CopyTo($outputStream) } finally { $outputStream.Dispose() }            } finally { $gzip.Dispose() }
+              try { $gzip.CopyTo($outputStream) } finally { $outputStream.Dispose() }
+            } finally { $gzip.Dispose() }
           } finally { $inputStream.Dispose() }
           Push-Location $env:VEZYX_SOURCE_ROOT
           git apply --check $patch
@@ -796,7 +797,8 @@ jobs:
           Write-Host 'PASS: replay event timeline, reliable timestamps, untimed events and non-seeking disclosure'
           Pop-Location
       - name: Apply VEZYX 0.17 visual identity and layout redesign
-        shell: pwsh        run: |
+        shell: pwsh
+        run: |
           $partsDir = Join-Path $env:GITHUB_WORKSPACE '.github\\patches'
           $parts = Get-ChildItem -LiteralPath $partsDir -Filter 'ui-redesign-0.17.part*' -File | Sort-Object Name
           if ($parts.Count -ne 5) { throw 'VEZYX 0.17 visual redesign patch parts are missing.' }
