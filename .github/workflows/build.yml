@@ -954,6 +954,35 @@ jobs:
           }
           Write-Host 'PASS: live-session overview, real system status, activity chart, recent sessions and responsive layout'
           Pop-Location
+      - name: Apply VEZYX 0.18 Replay Intelligence workspace
+        shell: pwsh
+        run: |
+          $patchData = Join-Path $env:GITHUB_WORKSPACE '.github/patches/replay-intelligence-workspace-0.18.patch.gz.b64'
+          if (-not (Test-Path -LiteralPath $patchData)) { throw 'Replay Intelligence workspace patch is missing.' }
+          $compressed = [Convert]::FromBase64String((Get-Content -Raw -LiteralPath $patchData).Trim())
+          $gzipPath = Join-Path $env:RUNNER_TEMP 'vezyx-replay-workspace.patch.gz'
+          [IO.File]::WriteAllBytes($gzipPath, $compressed)
+          $patch = Join-Path $env:RUNNER_TEMP 'vezyx-replay-workspace.patch'
+          $inputStream = [IO.File]::OpenRead($gzipPath)
+          try {
+            $gzip = [IO.Compression.GzipStream]::new($inputStream, [IO.Compression.CompressionMode]::Decompress)
+            try {
+              $outputStream = [IO.File]::Create($patch)
+              try { $gzip.CopyTo($outputStream) } finally { $outputStream.Dispose() }
+            } finally { $gzip.Dispose() }
+          } finally { $inputStream.Dispose() }
+          Push-Location $env:VEZYX_SOURCE_ROOT
+          git apply --check $patch
+          if ($LASTEXITCODE -ne 0) { throw 'Replay Intelligence workspace patch check failed.' }
+          git apply $patch
+          if ($LASTEXITCODE -ne 0) { throw 'Replay Intelligence workspace patch apply failed.' }
+          $replay = Get-Content -Raw (Join-Path $env:VEZYX_SOURCE_ROOT 'VEZYX.GamingSuite/Views/ReplayLabView.cs')
+          foreach ($needle in @('ИНСПЕКТОР МАТЧА', 'БИБЛИОТЕКА МАТЧЕЙ', 'Полный разбор матча', 'Структурированный отчёт матча', 'ReplayParsingService.ParseAsync', 'ReplayVideoAnalysisService.AnalyseAsync', 'UpdateMatchMetadataAsync', '_lastParsedPath')) {
+            if (-not $replay.Contains($needle)) { throw "Replay workspace verification failed: missing '$needle'." }
+          }
+          if ($replay.Contains('_aiReview.IsEnabled = !string.IsNullOrWhiteSpace(_lastParsedJson);')) { throw 'AI review is not bound to the selected replay.' }
+          Write-Host 'PASS: replay library/inspector composition, parser/report wiring, selected-file AI binding and advanced media tools'
+          Pop-Location
       - name: Set release version
         shell: pwsh
         run: |
