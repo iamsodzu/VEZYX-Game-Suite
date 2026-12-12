@@ -1,6 +1,6 @@
 # VEZYX Gaming Suite — full experience layout specification
 
-Status: **concept for user approval; implementation has not started**.
+Status: **approved by user; implementation in progress**.
 Baseline: source audit in `REDESIGN-AUDIT.md`.
 Reference: the user's VEZYX VPN visual identity — the luminous cyan/blue-to-violet V mark, deep navy field, crisp white typography and restrained electric-blue accents. Use this as a brand language, not as a glossy ad layout. Gaming Suite should be calmer, more precise and more information-dense.
 

@@ -894,10 +894,42 @@ jobs:
           if (-not $report.Contains('Background = Brushes.Transparent')) { throw 'Replay report tab surface was not flattened.' }
           Write-Host 'PASS: shell palette, tab system, bound scrollbar track and replay report hierarchy'
           Pop-Location
+      - name: Apply VEZYX 0.18 full-experience shell foundation
+        shell: pwsh
+        run: |
+          $patchData = Join-Path $env:GITHUB_WORKSPACE '.github/patches/full-shell-redesign-0.18.patch.gz.b64'
+          if (-not (Test-Path -LiteralPath $patchData)) { throw 'Full shell redesign patch is missing.' }
+          $compressed = [Convert]::FromBase64String((Get-Content -Raw -LiteralPath $patchData).Trim())
+          $gzipPath = Join-Path $env:RUNNER_TEMP 'vezyx-full-shell-redesign.patch.gz'
+          [IO.File]::WriteAllBytes($gzipPath, $compressed)
+          $patch = Join-Path $env:RUNNER_TEMP 'vezyx-full-shell-redesign.patch'
+          $inputStream = [IO.File]::OpenRead($gzipPath)
+          try {
+            $gzip = [IO.Compression.GzipStream]::new($inputStream, [IO.Compression.CompressionMode]::Decompress)
+            try {
+              $outputStream = [IO.File]::Create($patch)
+              try { $gzip.CopyTo($outputStream) } finally { $outputStream.Dispose() }
+            } finally { $gzip.Dispose() }
+          } finally { $inputStream.Dispose() }
+          Push-Location $env:VEZYX_SOURCE_ROOT
+          git apply --check $patch
+          if ($LASTEXITCODE -ne 0) { throw 'Full shell redesign patch check failed.' }
+          git apply $patch
+          if ($LASTEXITCODE -ne 0) { throw 'Full shell redesign patch apply failed.' }
+          [xml]$shell = Get-Content -Raw (Join-Path $env:VEZYX_SOURCE_ROOT 'VEZYX.GamingSuite/MainWindow.xaml')
+          $main = Get-Content -Raw (Join-Path $env:VEZYX_SOURCE_ROOT 'VEZYX.GamingSuite/MainWindow.xaml.cs')
+          foreach ($needle in @('SidebarColumn', 'PrimaryNavigation', 'CurrentGameLabel', 'AiRuntimeLabel', 'SafeModeLabel', 'OverlayButton')) {
+            if (-not $shell.OuterXml.Contains($needle)) { throw "Shell verification failed: missing '$needle'." }
+          }
+          foreach ($needle in @('RefreshShellGameStatus', 'RefreshShellAiStatus', 'AppSettingsService.Changed', 'new ReplayLabView()', 'new OverviewView()')) {
+            if (-not $main.Contains($needle)) { throw "Shell behavior verification failed: missing '$needle'." }
+          }
+          Write-Host 'PASS: vertical workspace shell, real global status sources, responsive rail and preserved page routing'
+          Pop-Location
       - name: Set release version
         shell: pwsh
         run: |
-          $releaseVersion = '0.17.1'
+          $releaseVersion = '0.18.0'
           [xml]$project = Get-Content -Raw $env:VEZYX_PROJECT
           $versionNodes = @($project.SelectNodes('/Project/PropertyGroup/Version'))
           if ($versionNodes.Count -eq 0) { throw 'Project Version property was not found.' }
@@ -929,13 +961,13 @@ jobs:
           [xml]$project = Get-Content -Raw $env:VEZYX_PROJECT
           $versions = @($project.SelectNodes('/Project/PropertyGroup/Version') | ForEach-Object { $_.InnerText.Trim() })
           Write-Host ("Detected project version(s): " + ($versions -join ', '))
-          if ($versions -notcontains '0.17.1') { throw ("Expected version 0.17.1, found: " + ($versions -join ', ')) }
+          if ($versions -notcontains '0.18.0') { throw ("Expected version 0.18.0, found: " + ($versions -join ', ')) }
           $exe = Join-Path (Join-Path $env:GITHUB_WORKSPACE 'artifacts\VEZYX-Gaming-Suite-win-x64') 'VEZYX Gaming Suite.exe'
           if (-not (Test-Path $exe)) { throw 'Published executable is missing.' }
       - name: Package patched source
         shell: pwsh
         run: |
-          $sourceZip = Join-Path $env:GITHUB_WORKSPACE 'artifacts\VEZYX-Gaming-Suite-0.17.1-source.zip'
+          $sourceZip = Join-Path $env:GITHUB_WORKSPACE 'artifacts\VEZYX-Gaming-Suite-0.18.0-source.zip'
           $sourceRoot = (Resolve-Path $env:VEZYX_SOURCE_ROOT).Path
           Add-Type -AssemblyName System.IO.Compression
           Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -965,14 +997,14 @@ jobs:
       - name: Upload compiled application
         uses: actions/upload-artifact@v4
         with:
-          name: VEZYX-Gaming-Suite-0.17.1-win-x64
+          name: VEZYX-Gaming-Suite-0.18.0-win-x64
           path: artifacts/VEZYX-Gaming-Suite-win-x64/
           if-no-files-found: error
           retention-days: 14
       - name: Upload patched source
         uses: actions/upload-artifact@v4
         with:
-          name: VEZYX-Gaming-Suite-0.17.1-source
-          path: artifacts/VEZYX-Gaming-Suite-0.17.1-source.zip
+          name: VEZYX-Gaming-Suite-0.18.0-source
+          path: artifacts/VEZYX-Gaming-Suite-0.18.0-source.zip
           if-no-files-found: error
           retention-days: 14
