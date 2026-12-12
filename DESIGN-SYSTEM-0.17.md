@@ -78,3 +78,10 @@ Never prefill the user's question with instructional copy. Keep the composer cal
 ## Functional preservation
 
 This redesign is visual only. It must not change capture permissions, process detection, replay parsing, AI routing, Competitive Safe Mode, audio behavior or automation policy. Do not introduce game injection, memory reads or input automation.
+
+## Shell and replay report refinement (0.17.1)
+
+- The top shell and selected navigation state use the same violet / midnight palette as the rest of the product. Navigation structure is intentionally preserved.
+- Replay report tabs use dark inactive surfaces and a violet selected state; no default light tab chrome.
+- Replay KPI values use open, separated metric groups rather than independent rounded cards.
+- Scrollbar Track binds Minimum, Maximum, Value, ViewportSize and Orientation so the thumb remains functional; horizontal bars receive their own thin geometry.
