@@ -9,6 +9,14 @@ Audit snapshot: VEZYX 0.16.1 on `main` (commit `d60f038d26ad7172d304ecfc3de869b0
 - GitHub Actions run 48979883546 completed successfully: patch application, source-level regression checks, .NET restore, Release build, self-contained Windows x64 publish, version verification and source packaging all passed.
 - CI success confirms compilation and packaging. It does not replace visual runtime testing on the target PC, multi-resolution checks or in-game performance measurements.
 
+## Visual polish release 0.17.1
+
+- Main shell and selected navigation states now use the same VEZYX midnight-blue / violet palette.
+- Replay report tabs, KPIs and event timeline surfaces were brought into the same flat editorial visual system.
+- Scrollbar Track now binds its range, value, viewport and orientation so the thumb is functional; horizontal bars receive a thin horizontal layout.
+- GitHub Actions run 48980826097 completed successfully: patch checks, source-level verification, .NET restore, Release build, self-contained Windows x64 publish, version verification and source packaging all passed.
+- Runtime appearance, actual DPI scaling and in-game overlay behavior still require confirmation on the target Windows PC.
+
 ## Current release and verified CI scope
 
 - The 0.15.1 multi-game session tracking, application-lifetime replay watchers, version metadata and clean source packaging are included in the current build.
