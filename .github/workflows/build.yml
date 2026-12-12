@@ -796,10 +796,50 @@ jobs:
           }
           Write-Host 'PASS: replay event timeline, reliable timestamps, untimed events and non-seeking disclosure'
           Pop-Location
+      - name: Apply VEZYX 0.17 visual identity and layout redesign
+        shell: pwsh
+        run: |
+          $partsDir = Join-Path $env:GITHUB_WORKSPACE '.github\\patches'
+          $parts = Get-ChildItem -LiteralPath $partsDir -Filter 'ui-redesign-0.17.part*' -File | Sort-Object Name
+          if ($parts.Count -ne 5) { throw 'VEZYX 0.17 visual redesign patch parts are missing.' }
+          $encoded = ($parts | ForEach-Object { (Get-Content -Raw -LiteralPath $_.FullName).Trim() }) -join ''
+          $compressed = [Convert]::FromBase64String($encoded)
+          $gzipPath = Join-Path $env:RUNNER_TEMP 'vezyx-ui-redesign-0.17.patch.gz'
+          [IO.File]::WriteAllBytes($gzipPath, $compressed)
+          $patch = Join-Path $env:RUNNER_TEMP 'vezyx-ui-redesign-0.17.patch'
+          $inputStream = [IO.File]::OpenRead($gzipPath)
+          try {
+            $gzip = [IO.Compression.GzipStream]::new($inputStream, [IO.Compression.CompressionMode]::Decompress)
+            try {
+              $outputStream = [IO.File]::Create($patch)
+              try { $gzip.CopyTo($outputStream) } finally { $outputStream.Dispose() }
+            } finally { $gzip.Dispose() }
+          } finally { $inputStream.Dispose() }
+          Push-Location $env:VEZYX_SOURCE_ROOT
+          git apply --check $patch
+          if ($LASTEXITCODE -ne 0) { throw 'VEZYX 0.17 visual redesign patch check failed.' }
+          git apply $patch
+          if ($LASTEXITCODE -ne 0) { throw 'VEZYX 0.17 visual redesign patch apply failed.' }
+          $app = Get-Content -Raw (Join-Path $env:VEZYX_SOURCE_ROOT 'VEZYX.GamingSuite\\App.xaml')
+          $overview = Get-Content -Raw (Join-Path $env:VEZYX_SOURCE_ROOT 'VEZYX.GamingSuite\\Views\\OverviewView.cs')
+          $profiles = Get-Content -Raw (Join-Path $env:VEZYX_SOURCE_ROOT 'VEZYX.GamingSuite\\Views\\GameProfilesView.cs')
+          $overlay = Get-Content -Raw (Join-Path $env:VEZYX_SOURCE_ROOT 'VEZYX.GamingSuite\\Views\\OverlayWindow.cs')
+          foreach ($needle in @('#05081B', 'PART_Track', 'Игровая активность')) {
+            if (-not ($app + $overview).Contains($needle)) { throw "Visual redesign verification failed: missing '$needle'." }
+          }
+          foreach ($needle in @('Игра запущена', '_liveIndicator')) {
+            if (-not $profiles.Contains($needle)) { throw "Game profile redesign verification failed: missing '$needle'." }
+          }
+          foreach ($needle in @('Задай вопрос по текущей игре', 'ItemTemplate', 'Автокоуч выключен')) {
+            if (-not $overlay.Contains($needle)) { throw "Overlay redesign verification failed: missing '$needle'." }
+          }
+          if ($overlay.Contains('Text = "Куда обратить внимание?"')) { throw 'Overlay question is still prefilled instead of using a placeholder.' }
+          Write-Host 'PASS: VEZYX 0.17 visual identity, overview hierarchy, unified game status and overlay composer'
+          Pop-Location
       - name: Set release version
         shell: pwsh
         run: |
-          $releaseVersion = '0.16.1'
+          $releaseVersion = '0.17.0'
           [xml]$project = Get-Content -Raw $env:VEZYX_PROJECT
           $versionNodes = @($project.SelectNodes('/Project/PropertyGroup/Version'))
           if ($versionNodes.Count -eq 0) { throw 'Project Version property was not found.' }
@@ -831,13 +871,13 @@ jobs:
           [xml]$project = Get-Content -Raw $env:VEZYX_PROJECT
           $versions = @($project.SelectNodes('/Project/PropertyGroup/Version') | ForEach-Object { $_.InnerText.Trim() })
           Write-Host ("Detected project version(s): " + ($versions -join ', '))
-          if ($versions -notcontains '0.16.1') { throw ("Expected version 0.16.1, found: " + ($versions -join ', ')) }
+          if ($versions -notcontains '0.17.0') { throw ("Expected version 0.17.0, found: " + ($versions -join ', ')) }
           $exe = Join-Path (Join-Path $env:GITHUB_WORKSPACE 'artifacts\VEZYX-Gaming-Suite-win-x64') 'VEZYX Gaming Suite.exe'
           if (-not (Test-Path $exe)) { throw 'Published executable is missing.' }
       - name: Package patched source
         shell: pwsh
         run: |
-          $sourceZip = Join-Path $env:GITHUB_WORKSPACE 'artifacts\VEZYX-Gaming-Suite-0.16.1-source.zip'
+          $sourceZip = Join-Path $env:GITHUB_WORKSPACE 'artifacts\VEZYX-Gaming-Suite-0.17.0-source.zip'
           $sourceRoot = (Resolve-Path $env:VEZYX_SOURCE_ROOT).Path
           Add-Type -AssemblyName System.IO.Compression
           Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -867,14 +907,14 @@ jobs:
       - name: Upload compiled application
         uses: actions/upload-artifact@v4
         with:
-          name: VEZYX-Gaming-Suite-0.16.1-win-x64
+          name: VEZYX-Gaming-Suite-0.17.0-win-x64
           path: artifacts/VEZYX-Gaming-Suite-win-x64/
           if-no-files-found: error
           retention-days: 14
       - name: Upload patched source
         uses: actions/upload-artifact@v4
         with:
-          name: VEZYX-Gaming-Suite-0.16.1-source
-          path: artifacts/VEZYX-Gaming-Suite-0.16.1-source.zip
+          name: VEZYX-Gaming-Suite-0.17.0-source
+          path: artifacts/VEZYX-Gaming-Suite-0.17.0-source.zip
           if-no-files-found: error
           retention-days: 14
