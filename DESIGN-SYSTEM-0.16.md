@@ -12,21 +12,23 @@ A native Windows gaming utility, not a storefront or launcher. The interface sho
 - Use the platform-native Segoe UI family; maintain a clear type scale and readable numeric alignment.
 
 ## Layout and navigation
-- Persistent left navigation with compact icon + label pairs; active destination has a clear accent rail and quiet background, not a large filled pill.
-- Main content uses a single strong page title, short context line, then a small number of meaningful sections.
-- Global top strip communicates app status, active game/session and AI runtime availability without dominating the page.
-- Keep primary actions in consistent locations. Secondary actions belong in context menus or compact toolbars.
-- Use flexible grids and minimum widths; no clipped labels, overlapping controls or horizontal overflow at common Windows scaling factors.
+- Seven top-level destinations replace the long list of individual tools: Overview, Games, Replay & Analytics, Performance, Devices, AI Assistant and Settings.
+- A contextual secondary row appears only when the selected area contains multiple pages. Keep related tools together instead of exposing every destination at once.
+- Simple mode is the default. Expert mode reveals technical destinations such as diagnostics and hotkeys without removing or disabling their underlying capabilities.
+- The application shell owns one page title and one short explanatory line. Page bodies must not repeat the same heading.
+- The global header keeps app identity, local/AI status, the expert-mode switch and the overlay action in predictable positions.
+- Use horizontal scrolling for navigation at narrow widths; never shrink labels until they become unreadable. Keep primary actions in consistent locations.
 
 ## Information architecture
-1. Overview — current session, system health, recent activity and actionable alerts.
-2. Performance & Hardware — live resource telemetry, history and per-game profiles.
-3. Replay Intelligence — library, indexing state, match metadata, timeline and evidence-based report.
-4. AI Intelligence — model/runtime selection, local/cloud status, model details and task controls.
-5. Overlay & Audio — overlay behavior, push-to-talk, microphone and audio diagnostics.
-6. Gaming Ecosystem — game detection, profiles, peripheral integrations.
-7. Security Center — Competitive Safe Mode, permissions and explicit status of restricted capabilities.
-8. Settings — grouped application, appearance, privacy and automation preferences.
+1. Overview — current session, system health and recent activity.
+2. Games — per-game profiles and preferences.
+3. Replay & Analytics — replay library, match reports, timeline and session history.
+4. Performance — resource telemetry and per-game performance history.
+5. Devices — hardware inventory, audio and mouse diagnostics.
+6. AI Assistant — chat, model/runtime selection and task controls.
+7. Settings — general preferences; expert mode additionally exposes Security Center, Hotkeys and Diagnostics.
+
+Overlay access remains a global action in the header and through its hotkey.
 
 ## Component rules
 - Prefer flat sections, separators and aligned rows over nesting cards inside cards.
