@@ -2,7 +2,7 @@
 
 Status: **approved by user; implementation in progress**.
 
-Implementation checkpoint: the vertical shell and first Overview workspace are implemented in the 0.18.0 branch and pass the Windows x64 CI build.
+Implementation checkpoint: the vertical shell passed the first Windows x64 CI build. The first Overview workspace is now implemented in the 0.18.0 branch and is awaiting its own CI validation.
 Baseline: source audit in `REDESIGN-AUDIT.md`.
 Reference: the user's VEZYX VPN visual identity — the luminous cyan/blue-to-violet V mark, deep navy field, crisp white typography and restrained electric-blue accents. Use this as a brand language, not as a glossy ad layout. Gaming Suite should be calmer, more precise and more information-dense.
 
