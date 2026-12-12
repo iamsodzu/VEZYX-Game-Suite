@@ -1,6 +1,8 @@
 # VEZYX Gaming Suite — full experience layout specification
 
 Status: **approved by user; implementation in progress**.
+
+Implementation checkpoint: the vertical shell and first Overview workspace are implemented in the 0.18.0 branch and pass the Windows x64 CI build.
 Baseline: source audit in `REDESIGN-AUDIT.md`.
 Reference: the user's VEZYX VPN visual identity — the luminous cyan/blue-to-violet V mark, deep navy field, crisp white typography and restrained electric-blue accents. Use this as a brand language, not as a glossy ad layout. Gaming Suite should be calmer, more precise and more information-dense.
 

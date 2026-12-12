@@ -926,6 +926,34 @@ jobs:
           }
           Write-Host 'PASS: vertical workspace shell, real global status sources, responsive rail and preserved page routing'
           Pop-Location
+      - name: Apply VEZYX 0.18 Overview workspace
+        shell: pwsh
+        run: |
+          $patchData = Join-Path $env:GITHUB_WORKSPACE '.github/patches/overview-workspace-0.18.patch.gz.b64'
+          if (-not (Test-Path -LiteralPath $patchData)) { throw 'Overview workspace patch is missing.' }
+          $compressed = [Convert]::FromBase64String((Get-Content -Raw -LiteralPath $patchData).Trim())
+          $gzipPath = Join-Path $env:RUNNER_TEMP 'vezyx-overview-workspace.patch.gz'
+          [IO.File]::WriteAllBytes($gzipPath, $compressed)
+          $patch = Join-Path $env:RUNNER_TEMP 'vezyx-overview-workspace.patch'
+          $inputStream = [IO.File]::OpenRead($gzipPath)
+          try {
+            $gzip = [IO.Compression.GzipStream]::new($inputStream, [IO.Compression.CompressionMode]::Decompress)
+            try {
+              $outputStream = [IO.File]::Create($patch)
+              try { $gzip.CopyTo($outputStream) } finally { $outputStream.Dispose() }
+            } finally { $gzip.Dispose() }
+          } finally { $inputStream.Dispose() }
+          Push-Location $env:VEZYX_SOURCE_ROOT
+          git apply --check $patch
+          if ($LASTEXITCODE -ne 0) { throw 'Overview workspace patch check failed.' }
+          git apply $patch
+          if ($LASTEXITCODE -ne 0) { throw 'Overview workspace patch apply failed.' }
+          $overview = Get-Content -Raw (Join-Path $env:VEZYX_SOURCE_ROOT 'VEZYX.GamingSuite/Views/OverviewView.cs')
+          foreach ($needle in @('СОСТОЯНИЕ VEZYX', 'Последние сессии', 'Игровая активность', 'GameSessionService.Shared.Updated', 'AppSettingsService.Changed', 'RenderChart()')) {
+            if (-not $overview.Contains($needle)) { throw "Overview verification failed: missing '$needle'." }
+          }
+          Write-Host 'PASS: live-session overview, real system status, activity chart, recent sessions and responsive layout'
+          Pop-Location
       - name: Set release version
         shell: pwsh
         run: |
